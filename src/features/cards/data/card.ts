@@ -64,66 +64,7 @@ export const typeLabel: Record<CardType, string> = {
   Stage: 'สเตจ',
 }
 
-/** One printing as returned by optcgapi.com. */
-export type ApiCard = {
-  card_name: string
-  card_text: string | null
-  card_set_id: string
-  card_color: string | null
-  card_type: string | null
-  card_cost: string | number | null
-  card_power: string | number | null
-  counter_amount: string | number | null
-  life: string | number | null
-  sub_types: string | null
-  attribute: string | null
-  rarity: string | null
-  set_id: string
-  set_name: string
-}
-
-function toNumber(value: string | number | null): number | null {
-  if (value === null || value === '') return null
-  const number = Number(value)
-  return Number.isFinite(number) ? number : null
-}
-
-function toText(value: string | null): string {
-  return !value || value === 'NULL' ? '' : value.trim()
-}
-
-/** Drops suffixes: "Nami (016) (Parallel)" and "Brook - ST01-011". */
-function cleanName(name: string): string {
-  return name
-    .replace(/(\s+\([^()]*\)|\s+\[[^\]]*\]|\s+-\s+[A-Z]+\d*-\d{3})+$/, '')
-    .trim()
-}
-
-export function toCard(raw: ApiCard): Card | null {
-  const type = CARD_TYPES.find((t) => t === raw.card_type)
-  if (!type || !raw.card_set_id) return null
-  return {
-    // Some promos carry a printing suffix, such as P-029_r1.
-    id: raw.card_set_id.split('_')[0],
-    name: cleanName(raw.card_name),
-    type,
-    colors: CARD_COLORS.filter((color) => raw.card_color?.includes(color)),
-    cost: toNumber(raw.card_cost),
-    power: toNumber(raw.card_power),
-    counter: toNumber(raw.counter_amount) || null,
-    life: toNumber(raw.life),
-    attribute: toText(raw.attribute),
-    traits: toText(raw.sub_types),
-    rarity: toText(raw.rarity),
-    setId: raw.card_set_id.split('-')[0],
-    setName: raw.set_name,
-    effect: toText(raw.card_text)
-      .replace(/\s*This card has been officially errata'd\.?/gi, '')
-      .trim(),
-  }
-}
-
-/** Keeps the first printing of each card number, sorted by number. */
+/** Keeps the first card of each number, sorted by number. */
 export function uniqueCards(cards: Card[]): Card[] {
   const byId = new Map<string, Card>()
   for (const card of cards) {
@@ -152,8 +93,8 @@ export type CatalogRow = {
   release_date: string | null
 }
 
-/** Joins a catalog row with the API's card, which has the effect text. */
-export function catalogCard(row: CatalogRow, apiCard?: Card): Card {
+/** Joins a catalog row with its effect text, undefined when not known. */
+export function catalogCard(row: CatalogRow, effect?: string): Card {
   return {
     id: row.id,
     name: row.name,
@@ -163,13 +104,12 @@ export function catalogCard(row: CatalogRow, apiCard?: Card): Card {
     power: row.power,
     counter: row.counter,
     life: row.life,
-    // Some rows were imported from a file without these two.
-    attribute: row.attribute || (apiCard?.attribute ?? ''),
-    setName: row.set_name || (apiCard?.setName ?? ''),
+    attribute: row.attribute,
+    setName: row.set_name,
     traits: row.traits,
     rarity: row.rarity,
     setId: row.set_id,
-    effect: apiCard?.effect ?? null,
+    effect: effect ?? null,
     imageUrl: row.image_url,
     imageFullUrl: row.image_full_url,
     releaseDate: row.release_date,

@@ -19,8 +19,9 @@ pnpm run dev
 - The whole site needs a Google sign-in, and only addresses in `cards.members` get
   in. See [Setup](#setup).
 - Cards and picture links come from the `cards.catalog` table in Supabase. Effect
-  text comes from [optcgapi.com](https://optcgapi.com), and each set of it is cached
-  in the browser for 7 days. Without that site, cards still show, but without effects.
+  text is in `src/features/cards/data/effects.json`. After a new set comes out, run
+  `node scripts/update-effects.mjs` to refresh it from
+  [optcgapi.com](https://optcgapi.com).
 - Notes and decks are in `localStorage` and synced with Supabase. The newest edit
   of each item wins. Photos are in IndexedDB and stay on the device.
 - Thai summaries come from the wording rules in
