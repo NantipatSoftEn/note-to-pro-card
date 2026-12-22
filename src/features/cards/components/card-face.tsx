@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { type Card, colorHex, typeLabel } from '../data/card'
+import { thaiName, thaiTraits } from '../data/thai'
 import { useCardPhoto } from '../lib/photos'
 
 function colorBand(card: Card): string {
@@ -79,8 +80,11 @@ export function CardFace({
         <div className='line-clamp-3 text-xs leading-5 font-semibold wrap-break-word @[8rem]:text-sm @[8rem]:leading-5'>
           {card.name}
         </div>
+        <div className='line-clamp-1 text-[11px] leading-5 wrap-break-word @max-[8rem]:hidden'>
+          {thaiName(card.name)}
+        </div>
         <div className='line-clamp-2 text-[11px] leading-5 text-muted-foreground @max-[8rem]:hidden'>
-          {card.traits}
+          {thaiTraits(card.traits) ?? card.traits}
         </div>
       </div>
       <div className='flex justify-between px-2.5 py-1.5 text-[10px] whitespace-nowrap text-muted-foreground'>

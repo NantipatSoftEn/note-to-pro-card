@@ -24,8 +24,10 @@ pnpm run dev
 - Notes and decks are in `localStorage` and synced with Supabase. The newest edit
   of each item wins. Photos are in IndexedDB and stay on the device.
 - Thai summaries come from the wording rules in
-  `src/features/cards/data/effect-thai.ts`. Wording without a rule stays in
-  English.
+  `src/features/cards/data/effect-thai.ts`, with rare sentences in
+  `effect-thai-phrases.ts`. Wording without a rule stays in English.
+- Thai card names and types are in `src/features/cards/data/thai`. A name that is
+  not there shows in English only.
 - The banned list is `BAN_LIST` in `src/features/decks/data/rules.ts`. Update it
   when the official list changes.
 - Pictures load from oplaytcg.com and are not copied. A user's own photo is shown
@@ -48,7 +50,13 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 2. In the Supabase dashboard, add `cards` to the exposed schemas of the Data API.
 3. Turn on the Google provider, and add `https://<site>/**` to the redirect URLs.
    Add `http://localhost:5173/**` as well for local work.
-4. Add each person's Google address, in lower case, to the `cards.members` table.
+4. Add yourself as the owner, with your Google address in lower case:
+
+   ```sql
+   insert into cards.members (email, is_owner) values ('name@example.com', true);
+   ```
+
+   The owner adds and removes everyone else on the สมาชิก page of the site.
 
 ## Template
 

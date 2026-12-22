@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { type Card, colorLabel, isSpoiler, typeLabel } from '../data/card'
+import { thaiName, thaiTraits } from '../data/thai'
 import { useCardPhoto, useSavePhoto } from '../lib/photos'
 import { CardFace } from './card-face'
 import { EffectView } from './effect-view'
@@ -130,6 +131,9 @@ export function CardSheet({ card, onClose, action }: CardSheetProps) {
         <SheetContent className='w-full gap-0 overflow-y-auto sm:max-w-lg'>
           <SheetHeader className='pe-12'>
             <SheetTitle className='text-xl'>{card.name}</SheetTitle>
+            {thaiName(card.name) && (
+              <p className='text-sm font-medium'>{thaiName(card.name)}</p>
+            )}
             <SheetDescription>
               {card.id}
               {card.setName && ` · ${card.setName}`}
@@ -180,6 +184,7 @@ export function CardSheet({ card, onClose, action }: CardSheetProps) {
                       ['เคาน์เตอร์', card.counter],
                       ['คุณสมบัติ', card.attribute],
                       ['ประเภท', card.traits],
+                      ['ประเภท (ไทย)', thaiTraits(card.traits) ?? ''],
                       ['ความหายาก', card.rarity],
                     ] as const
                   )

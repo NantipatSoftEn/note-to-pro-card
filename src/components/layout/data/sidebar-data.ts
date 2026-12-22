@@ -1,7 +1,14 @@
-import { Layers, NotebookPen, Palette, SquareLibrary } from 'lucide-react'
+import {
+  Layers,
+  NotebookPen,
+  Palette,
+  SquareLibrary,
+  Users,
+} from 'lucide-react'
+import { useSession } from '@/features/account/session'
 import { type SidebarData } from '../types'
 
-export const sidebarData: SidebarData = {
+const sidebarData: SidebarData = {
   navGroups: [
     {
       title: 'สมุดการ์ด',
@@ -19,3 +26,21 @@ export const sidebarData: SidebarData = {
     },
   ],
 }
+
+const ownerSidebarData: SidebarData = {
+  navGroups: sidebarData.navGroups.map((group, i, groups) =>
+    i === groups.length - 1
+      ? {
+          ...group,
+          items: [
+            { title: 'สมาชิก', url: '/members', icon: Users },
+            ...group.items,
+          ],
+        }
+      : group
+  ),
+}
+
+/** The menu, with the pages that only the owner can use when they are one. */
+export const useSidebarData = (): SidebarData =>
+  useSession((state) => state.isOwner) ? ownerSidebarData : sidebarData

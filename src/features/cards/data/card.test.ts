@@ -62,6 +62,8 @@ it('filterCards matches every word and filter', () => {
     filterCards([card], { ...emptyFilters, ...change }).length
   expect(match({ query: 'luffy straw' })).toBe(1)
   expect(match({ query: 'luffy marine' })).toBe(0)
+  expect(match({ query: 'ลูฟี่ หมวกฟาง' })).toBe(1)
+  expect(match({ query: 'โซโล' })).toBe(0)
   expect(match({ color: 'Green', type: 'Character', set: 'ST01' })).toBe(1)
   expect(match({ color: 'Blue' })).toBe(0)
   expect(match({ cost: '5', counter: '0' })).toBe(1)

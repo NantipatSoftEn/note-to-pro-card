@@ -72,6 +72,26 @@ describe('explainEffect', () => {
     ])
   })
 
+  it('tells card names from types in a list of choices', () => {
+    expect(
+      flat(
+        '[On Play] Look at 5 cards from the top of your deck; reveal up to 1 [Dracule Mihawk] or "Thriller Bark Pirates" type card and add it to your hand.'
+      )
+    ).toEqual([
+      '[เมื่อลงสนาม] ดูการ์ดบนเด็ค 5 ใบ แล้วเปิด Dracule Mihawk หรือการ์ด (ประเภท Thriller Bark Pirates) สูงสุด 1 ใบ แล้วเอาขึ้นมือ',
+    ])
+  })
+
+  it('keeps a type with the choice it belongs to', () => {
+    expect(
+      flat(
+        '[On Play] Play up to 1 "Neptunian" type Character card or [Megalo] with a cost of 5 or less from your hand.'
+      )
+    ).toEqual([
+      '[เมื่อลงสนาม] ลงตัวละคร (ประเภท Neptunian) หรือ Megalo สูงสุด 1 ใบ (คอสต์ 5 หรือต่ำกว่า, จากมือเรา)',
+    ])
+  })
+
   it('does not translate part of a condition', () => {
     const effect =
       'If the moon is full and you have 2 or less Life cards, draw 1 card'

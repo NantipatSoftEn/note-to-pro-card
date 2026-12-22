@@ -12,9 +12,16 @@ type Session = {
     | 'member'
   userId: string | null
   email: string | null
+  /** Whether the user may change the list of members. */
+  isOwner: boolean
 }
 
-const signedOut: Session = { status: 'signed-out', userId: null, email: null }
+const signedOut: Session = {
+  status: 'signed-out',
+  userId: null,
+  email: null,
+  isOwner: false,
+}
 
 export const useSession = create<Session>()(() => ({
   ...signedOut,
@@ -26,11 +33,15 @@ export async function checkMember() {
   const { userId } = useSession.getState()
   if (!supabase || !userId) return
   useSession.setState({ status: 'loading' })
-  const { data, error } = await supabase.rpc('is_member')
+  const [{ data, error }, owner] = await Promise.all([
+    supabase.rpc('is_member'),
+    supabase.rpc('is_owner'),
+  ])
   // The user may have signed out or changed account during the wait.
   if (useSession.getState().userId !== userId) return
   useSession.setState({
     status: error ? 'error' : data === true ? 'member' : 'not-member',
+    isOwner: owner.data === true,
   })
 }
 
@@ -49,6 +60,7 @@ export function watchSession(): () => void {
       status: 'loading',
       userId: user.id,
       email: user.email ?? null,
+      isOwner: false,
     })
     // The Supabase client must not be called from inside this callback.
     setTimeout(() => void checkMember(), 0)
