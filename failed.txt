@@ -1,0 +1,5 @@
+image	EB06-001.webp	https://cards.oplaytcg.com/EB06/en/small/EB06-001.webp?v=1796003962	Failed to fetch
+image	EB06-002.webp	https://cards.oplaytcg.com/EB06/en/small/EB06-002.webp?v=1797524144	Failed to fetch
+image	EB06-003.webp	https://cards.oplaytcg.com/EB06/en/small/EB06-003.webp?v=1796508140	Failed to fetch
+image	EB06-007.webp	https://cards.oplaytcg.com/EB06/en/small/EB06-007.webp?v=1796399078	Failed to fetch
+image	EB06-008.webp	https://cards.oplaytcg.com/EB06/en/small/EB06-008.webp?v=1797342033	Failed to fetch
