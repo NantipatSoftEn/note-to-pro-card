@@ -4,7 +4,6 @@ import { LayoutGrid, List, Minus, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { type Deck, useCollection } from '@/stores/collection-store'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
@@ -23,6 +22,7 @@ import { DeckCheck } from './components/deck-check'
 import { DeckGallery } from './components/deck-gallery'
 import { DeckListDialog } from './components/deck-list-dialog'
 import { DeckStatsView } from './components/deck-stats'
+import { RenameDeck } from './components/rename-deck'
 import { ShareDeck } from './components/share-deck'
 import {
   DECK_SIZE,
@@ -271,14 +271,10 @@ export function DeckBuilder() {
   return (
     <>
       <PageHeader>
-        <Input
-          aria-label='ชื่อเด็ค'
-          className='max-w-sm font-semibold'
-          value={deck.name}
-          onChange={(event) =>
-            updateDeck(deck.id, { name: event.target.value })
-          }
-        />
+        <div className='flex items-center gap-1'>
+          <p className='truncate font-semibold'>{deck.name}</p>
+          <RenameDeck deck={deck} className='shrink-0' />
+        </div>
       </PageHeader>
       <Main fluid className='space-y-4'>
         <div className='flex flex-wrap items-center gap-2'>

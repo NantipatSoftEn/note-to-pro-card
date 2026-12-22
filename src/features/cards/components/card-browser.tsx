@@ -25,6 +25,7 @@ import {
   sortCards,
   typeLabel,
 } from '../data/card'
+import { thaiName } from '../data/thai'
 import { CardFace } from './card-face'
 import { CountBadge } from './count-badge'
 
@@ -104,7 +105,7 @@ export function CardBrowser({
         <Input
           type='search'
           aria-label='ค้นหาการ์ด'
-          placeholder='ค้นหาชื่อ รหัส ประเภท หรือเอฟเฟกต์ (ภาษาอังกฤษ)'
+          placeholder='ค้นหาไทยหรืออังกฤษ'
           className='min-w-56 flex-1'
           value={filters.query}
           onChange={(event) => change({ query: event.target.value })}
@@ -202,6 +203,12 @@ export function CardBrowser({
                   </Button>
                 )}
               </span>
+            </div>
+            <div className='text-xs' title={card.name}>
+              <p className='truncate font-medium'>{card.name}</p>
+              <p className='truncate text-muted-foreground'>
+                {thaiName(card.name)}
+              </p>
             </div>
             {renderAction?.(card)}
           </li>

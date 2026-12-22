@@ -1,3 +1,5 @@
+import { thaiName, thaiTraits } from './thai'
+
 export const CARD_COLORS = [
   'Red',
   'Green',
@@ -219,7 +221,7 @@ export function filterCards(cards: Card[], filters: CardFilters): Card[] {
     )
       return false
     const text =
-      `${card.id} ${card.name} ${card.traits} ${card.effect ?? ''}`.toLowerCase()
+      `${card.id} ${card.name} ${card.traits} ${card.effect ?? ''} ${thaiName(card.name) ?? ''} ${thaiTraits(card.traits) ?? ''}`.toLowerCase()
     return words.every((word) => text.includes(word))
   })
 }

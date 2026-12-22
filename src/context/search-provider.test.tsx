@@ -56,7 +56,7 @@ async function openCommandPalette(
 }
 
 vi.mock('@/components/layout/data/sidebar-data', () => ({
-  sidebarData: {
+  useSidebarData: () => ({
     navGroups: [
       {
         title: 'General',
@@ -70,7 +70,7 @@ vi.mock('@/components/layout/data/sidebar-data', () => ({
         ],
       },
     ],
-  },
+  }),
 }))
 
 describe('SearchProvider and CommandMenu', () => {

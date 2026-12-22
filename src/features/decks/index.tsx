@@ -9,6 +9,7 @@ import {
   PageHeader,
 } from '@/features/cards/components/page-header'
 import { useCards } from '@/features/cards/data/use-cards'
+import { RenameDeck } from './components/rename-deck'
 import { checkDeck, DECK_SIZE, deckSize } from './data/rules'
 
 export function Decks() {
@@ -49,7 +50,7 @@ export function Decks() {
               (issue) => issue.level === 'error'
             )
             return (
-              <li key={deck.id}>
+              <li key={deck.id} className='relative'>
                 <Link
                   to='/decks/$deckId'
                   params={{ deckId: deck.id }}
@@ -62,8 +63,8 @@ export function Decks() {
                       ยังไม่มีลีดเดอร์
                     </div>
                   )}
-                  <div className='min-w-0 space-y-1'>
-                    <h2 className='truncate font-semibold'>{deck.name}</h2>
+                  <div className='min-w-0 flex-1 space-y-1'>
+                    <h2 className='truncate pe-9 font-semibold'>{deck.name}</h2>
                     <p className='text-sm text-muted-foreground'>
                       {deckSize(deck)}/{DECK_SIZE} ใบ
                       {!cardData.isLoading &&
@@ -73,6 +74,7 @@ export function Decks() {
                     <p className='line-clamp-3 text-sm'>{deck.note}</p>
                   </div>
                 </Link>
+                <RenameDeck deck={deck} className='absolute end-1.5 top-1.5' />
               </li>
             )
           })}
