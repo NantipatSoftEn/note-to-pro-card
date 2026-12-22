@@ -16,34 +16,39 @@ pnpm run dev
 
 ## How it works
 
-- Card data comes from [optcgapi.com](https://optcgapi.com). Each set is cached in
-  the browser for 7 days.
-- Notes and decks are in `localStorage`; photos are in IndexedDB.
-- Signing in also syncs notes, decks and custom cards with Supabase. The newest
-  edit of each item wins. Photos stay on the device. See [Sync](#sync).
+- The whole site needs a Google sign-in, and only addresses in `cards.members` get
+  in. See [Setup](#setup).
+- Cards and picture links come from the `cards.catalog` table in Supabase. Effect
+  text comes from [optcgapi.com](https://optcgapi.com), and each set of it is cached
+  in the browser for 7 days. Without that site, cards still show, but without effects.
+- Notes and decks are in `localStorage` and synced with Supabase. The newest edit
+  of each item wins. Photos are in IndexedDB and stay on the device.
 - Thai summaries come from the wording rules in
   `src/features/cards/data/effect-thai.ts`. Wording without a rule stays in
   English.
 - The banned list is `BAN_LIST` in `src/features/decks/data/rules.ts`. Update it
   when the official list changes.
-- Card pictures are not included, because no source found gives clear permission to
-  show them. Each card links to the official card list, and users can add their own
-  photos, several at once. This is an unofficial fan project and is not
-  affiliated with Bandai or the ONE PIECE rights holders.
+- Pictures load from oplaytcg.com and are not copied. A user's own photo is shown
+  instead when there is one, and a text card when there is no picture. This is an
+  unofficial fan project and is not affiliated with Bandai or the ONE PIECE rights
+  holders.
 
-## Sync
+## Setup
 
-Sync is off until these are set, in `.env.local` or at the host:
+Nobody can sign in until these are set, in `.env.local` or at the host:
 
 ```bash
 VITE_SUPABASE_URL=https://<project-ref>.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
 
-1. Run the SQL in `supabase/migrations`. It creates the `cards` schema, where each
-   user can only reach their own rows.
+1. Run the SQL in `supabase/migrations`. It creates the `cards` schema, where
+   members read the catalog and each user reaches only their own notes and decks.
+   It creates the `catalog` table without rows. Card data is imported separately.
 2. In the Supabase dashboard, add `cards` to the exposed schemas of the Data API.
-3. Sign in with an account that exists in that project. The app has no sign-up page.
+3. Turn on the Google provider, and add `https://<site>/**` to the redirect URLs.
+   Add `http://localhost:5173/**` as well for local work.
+4. Add each person's Google address, in lower case, to the `cards.members` table.
 
 ## Template
 

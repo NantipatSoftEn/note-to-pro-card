@@ -26,8 +26,12 @@ export type Card = {
   rarity: string
   setId: string
   setName: string
-  /** English effect text. Empty when the card has no effect. */
-  effect: string
+  /** English effect text. Empty without an effect, null when not known. */
+  effect: string | null
+  imageUrl?: string | null
+  imageFullUrl?: string | null
+  /** ISO date, known only for cards that were added before their release. */
+  releaseDate?: string | null
   custom?: boolean
   /** When a custom card was last saved. */
   updatedAt?: number
@@ -126,6 +130,56 @@ export function uniqueCards(cards: Card[]): Card[] {
   return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id))
 }
 
+/** A row of the `cards.catalog` table. */
+export type CatalogRow = {
+  id: string
+  name: string
+  type: CardType
+  colors: CardColor[]
+  cost: number | null
+  power: number | null
+  counter: number | null
+  life: number | null
+  attribute: string
+  traits: string
+  rarity: string
+  set_id: string
+  set_name: string
+  image_url: string | null
+  image_full_url: string | null
+  release_date: string | null
+}
+
+/** Joins a catalog row with the API's card, which has the effect text. */
+export function catalogCard(row: CatalogRow, apiCard?: Card): Card {
+  return {
+    id: row.id,
+    name: row.name,
+    type: row.type,
+    colors: row.colors,
+    cost: row.cost,
+    power: row.power,
+    counter: row.counter,
+    life: row.life,
+    // Some rows were imported from a file without these two.
+    attribute: row.attribute || (apiCard?.attribute ?? ''),
+    setName: row.set_name || (apiCard?.setName ?? ''),
+    traits: row.traits,
+    rarity: row.rarity,
+    setId: row.set_id,
+    effect: apiCard?.effect ?? null,
+    imageUrl: row.image_url,
+    imageFullUrl: row.image_full_url,
+    releaseDate: row.release_date,
+  }
+}
+
+export function isSpoiler(card: Card, now = new Date()): boolean {
+  if (!card.releaseDate) return false
+  const [year, month, day] = card.releaseDate.split('-').map(Number)
+  return now < new Date(year, month - 1, day)
+}
+
 export type CardFilters = {
   query: string
   set: string
@@ -165,7 +219,7 @@ export function filterCards(cards: Card[], filters: CardFilters): Card[] {
     )
       return false
     const text =
-      `${card.id} ${card.name} ${card.traits} ${card.effect}`.toLowerCase()
+      `${card.id} ${card.name} ${card.traits} ${card.effect ?? ''}`.toLowerCase()
     return words.every((word) => text.includes(word))
   })
 }

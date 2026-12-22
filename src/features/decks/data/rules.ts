@@ -36,7 +36,7 @@ export function deckSize(deck: Pick<Deck, 'cards'>): number {
 }
 
 export function maxCopies(card: Card | undefined): number {
-  return card && /any number of this card/i.test(card.effect)
+  return /any number of this card/i.test(card?.effect ?? '')
     ? DECK_SIZE
     : MAX_COPIES
 }
@@ -60,7 +60,7 @@ export function checkDeck(
 
   const leader = deck.leaderId ? byId.get(deck.leaderId) : undefined
   if (!deck.leaderId) error('ยังไม่ได้เลือกลีดเดอร์')
-  if (leader && /cannot include [^.]*in your deck/i.test(leader.effect)) {
+  if (leader && /cannot include [^.]*in your deck/i.test(leader.effect ?? '')) {
     warning(
       'ลีดเดอร์ใบนี้มีข้อห้ามเรื่องการ์ดในเด็ค ซึ่งเว็บยังตรวจให้ไม่ได้ อ่านเอฟเฟกต์ลีดเดอร์ประกอบ'
     )
@@ -146,7 +146,7 @@ export function deckStats(deck: Pick<Deck, 'cards'>, byId: Map<string, Card>) {
     if (card.type === 'Stage') stats.stages += copies
     if (card.counter === 2000) stats.counter2000 += copies
     if (card.counter === 1000) stats.counter1000 += copies
-    if (hasTrigger(card.effect)) stats.triggers += copies
+    if (card.effect && hasTrigger(card.effect)) stats.triggers += copies
     if (card.cost !== null) {
       costs += card.cost * copies
       costed += copies

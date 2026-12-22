@@ -2,8 +2,14 @@ import { useMemo } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { explainEffect } from '../data/effect-thai'
 
-export function EffectView({ effect }: { effect: string }) {
-  const blocks = useMemo(() => explainEffect(effect), [effect])
+export function EffectView({ effect }: { effect: string | null }) {
+  const blocks = useMemo(() => explainEffect(effect ?? ''), [effect])
+  if (effect === null)
+    return (
+      <p className='text-sm text-muted-foreground'>
+        ยังไม่มีข้อความเอฟเฟกต์ของการ์ดนี้
+      </p>
+    )
   if (blocks.length === 0)
     return (
       <p className='text-sm text-muted-foreground'>การ์ดนี้ไม่มีเอฟเฟกต์</p>
