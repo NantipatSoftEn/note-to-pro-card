@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { type Deck } from '@/stores/collection-store'
 import { type Card } from '@/features/cards/data/card'
-import { checkDeck, costCurve, parseDeckList, toDeckList } from './rules'
+import {
+  checkDeck,
+  costCurve,
+  deckStats,
+  parseDeckList,
+  toCardParam,
+  toDeckList,
+} from './rules'
 
 const card = (id: string, change: Partial<Card> = {}): Card => ({
   id,
@@ -88,5 +95,39 @@ it('a deck list survives export and import', () => {
   expect(parseDeckList(toDeckList(deck()), byId)).toEqual({ leaderId, cards })
   expect(parseDeckList('4 OP01-040 Nami\nhello', byId).cards).toEqual({
     'OP01-040': 4,
+  })
+})
+
+it('a share link keeps every card', () => {
+  expect(parseDeckList(toCardParam(deck()), new Map()).cards).toEqual(legal)
+})
+
+it('deckStats counts copies, and only real Triggers', () => {
+  const cards = new Map(
+    [
+      card('A-001', {
+        counter: 2000,
+        cost: 1,
+        effect: '[Trigger] Draw 1 card.',
+      }),
+      card('A-002', {
+        cost: 4,
+        effect: '[On Play] Trash 1 card with a [Trigger] from your hand.',
+      }),
+      card('A-003', { type: 'Event', counter: null, cost: 1 }),
+    ].map((c) => [c.id, c])
+  )
+  const stats = deckStats(
+    { cards: { 'A-001': 4, 'A-002': 2, 'A-003': 2 } },
+    cards
+  )
+  expect(stats).toEqual({
+    characters: 6,
+    events: 2,
+    stages: 0,
+    counter2000: 4,
+    counter1000: 2,
+    triggers: 4,
+    averageCost: 1.75,
   })
 })
