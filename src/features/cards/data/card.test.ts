@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { type ApiCard, emptyFilters, filterCards, toCard } from './card'
+import {
+  type ApiCard,
+  emptyFilters,
+  filterCards,
+  sortCards,
+  toCard,
+} from './card'
 
 const raw: ApiCard = {
   card_name: 'Monkey.D.Luffy (012) (Parallel)',
@@ -37,6 +43,9 @@ describe('toCard', () => {
     expect(toCard({ ...raw, card_name: 'Mr.0(Crocodile) (001)' })?.name).toBe(
       'Mr.0(Crocodile)'
     )
+    expect(toCard({ ...raw, card_name: 'Brook - ST01-011' })?.name).toBe(
+      'Brook'
+    )
   })
 
   it('skips types the deck builder does not use', () => {
@@ -52,4 +61,21 @@ it('filterCards matches every word and filter', () => {
   expect(match({ query: 'luffy marine' })).toBe(0)
   expect(match({ color: 'Green', type: 'Character', set: 'ST01' })).toBe(1)
   expect(match({ color: 'Blue' })).toBe(0)
+  expect(match({ cost: '5', counter: '0' })).toBe(1)
+  expect(match({ cost: '4' })).toBe(0)
+  expect(match({ counter: '1000' })).toBe(0)
+})
+
+it('sortCards orders by cost or power without changing the input', () => {
+  const card = toCard(raw)!
+  const cards = [
+    { ...card, id: 'A-1', cost: 3, power: 1000 },
+    { ...card, id: 'A-2', cost: 1, power: 5000 },
+    { ...card, id: 'A-3', cost: null, power: null },
+  ]
+  const ids = (sort: 'id' | 'cost' | 'power') =>
+    sortCards(cards, sort).map((c) => c.id)
+  expect(ids('cost')).toEqual(['A-2', 'A-1', 'A-3'])
+  expect(ids('power')).toEqual(['A-2', 'A-1', 'A-3'])
+  expect(ids('id')).toEqual(['A-1', 'A-2', 'A-3'])
 })

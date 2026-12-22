@@ -1,5 +1,5 @@
 import { type ReactNode, useDeferredValue, useMemo, useState } from 'react'
-import { NotebookPen } from 'lucide-react'
+import { Info, NotebookPen } from 'lucide-react'
 import { useCollection } from '@/stores/collection-store'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,20 +13,28 @@ import {
 import {
   type Card,
   CARD_COLORS,
+  CARD_SORTS,
   CARD_TYPES,
   type CardFilters,
+  type CardSort,
   colorLabel,
   emptyFilters,
   filterCards,
+  sortCards,
   typeLabel,
 } from '../data/card'
 import { CardFace } from './card-face'
+import { CountBadge } from './count-badge'
 
 const PAGE = 48
 
 type CardBrowserProps = {
   cards: Card[]
   onOpen: (card: Card) => void
+  /** What a click on a card does. Without it, a click opens the card. */
+  onPick?: (card: Card) => void
+  /** Number shown on the card, such as copies in the deck. */
+  countOf?: (card: Card) => number
   /** Controls shown under each card, such as deck copies. */
   renderAction?: (card: Card) => ReactNode
   empty?: string
@@ -63,11 +71,14 @@ function FilterSelect({
 export function CardBrowser({
   cards,
   onOpen,
+  onPick,
+  countOf,
   renderAction,
   empty = 'ไม่พบการ์ดที่ตรงกับตัวกรอง',
 }: CardBrowserProps) {
   const notes = useCollection((state) => state.notes)
   const [filters, setFilters] = useState<CardFilters>(emptyFilters)
+  const [sort, setSort] = useState<CardSort>('id')
   const [limit, setLimit] = useState(PAGE)
   const deferredFilters = useDeferredValue(filters)
 
@@ -76,8 +87,8 @@ export function CardBrowser({
     [cards]
   )
   const found = useMemo(
-    () => filterCards(cards, deferredFilters),
-    [cards, deferredFilters]
+    () => sortCards(filterCards(cards, deferredFilters), sort),
+    [cards, deferredFilters, sort]
   )
 
   const change = (part: Partial<CardFilters>) => {
@@ -114,6 +125,40 @@ export function CardBrowser({
           onChange={(set) => change({ set })}
           options={sets.map((set) => [set, set])}
         />
+        <FilterSelect
+          label='คอสต์'
+          value={filters.cost}
+          onChange={(cost) => change({ cost })}
+          options={Array.from({ length: 11 }, (_, cost) => [
+            String(cost),
+            `คอสต์ ${cost}${cost === 10 ? ' ขึ้นไป' : ''}`,
+          ])}
+        />
+        <FilterSelect
+          label='เคาน์เตอร์'
+          value={filters.counter}
+          onChange={(counter) => change({ counter })}
+          options={[
+            ['2000', 'เคาน์เตอร์ +2000'],
+            ['1000', 'เคาน์เตอร์ +1000'],
+            ['0', 'ไม่มีเคาน์เตอร์'],
+          ]}
+        />
+        <Select
+          value={sort}
+          onValueChange={(value) => setSort(value as CardSort)}
+        >
+          <SelectTrigger aria-label='เรียงตาม'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(CARD_SORTS).map(([value, text]) => (
+              <SelectItem key={value} value={value}>
+                เรียงตาม{text}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <p className='text-sm text-muted-foreground' aria-live='polite'>
@@ -125,17 +170,31 @@ export function CardBrowser({
           <li key={card.id} className='min-w-0 space-y-1.5'>
             <button
               type='button'
-              className='block w-full rounded-lg outline-offset-2 transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-ring'
+              className='relative block w-full rounded-lg outline-offset-2 transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-ring'
               aria-label={`${card.name} ${card.id}`}
-              onClick={() => onOpen(card)}
+              onClick={() => (onPick ?? onOpen)(card)}
             >
               <CardFace card={card} />
+              <CountBadge count={countOf?.(card) ?? 0} />
             </button>
             <div className='flex items-center justify-between gap-2 text-xs text-muted-foreground'>
               <span>{card.id}</span>
-              {notes[card.id] && (
-                <NotebookPen className='size-3.5' aria-label='มีโน้ต' />
-              )}
+              <span className='flex items-center gap-1'>
+                {notes[card.id] && (
+                  <NotebookPen className='size-3.5' aria-label='มีโน้ต' />
+                )}
+                {onPick && (
+                  <Button
+                    size='icon'
+                    variant='ghost'
+                    className='size-7'
+                    aria-label={`ดูรายละเอียด ${card.name}`}
+                    onClick={() => onOpen(card)}
+                  >
+                    <Info />
+                  </Button>
+                )}
+              </span>
             </div>
             {renderAction?.(card)}
           </li>

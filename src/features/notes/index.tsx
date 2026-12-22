@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { Download, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { useCollection } from '@/stores/collection-store'
+import { downloadBlob } from '@/lib/download'
 import { Button } from '@/components/ui/button'
 import { Main } from '@/components/layout/main'
 import { CardFace } from '@/features/cards/components/card-face'
@@ -23,14 +24,10 @@ function BackupButtons() {
 
   const download = async () => {
     const json = await createBackup(useCollection.getState())
-    const url = URL.createObjectURL(
-      new Blob([json], { type: 'application/json' })
+    downloadBlob(
+      new Blob([json], { type: 'application/json' }),
+      `note-to-pro-card-${new Date().toISOString().slice(0, 10)}.json`
     )
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `note-to-pro-card-${new Date().toISOString().slice(0, 10)}.json`
-    link.click()
-    URL.revokeObjectURL(url)
   }
 
   const restore = async (file: File) => {

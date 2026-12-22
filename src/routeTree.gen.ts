@@ -36,6 +36,7 @@ import { Route as AuthenticatedSettingsDisplayRouteImport } from './routes/_auth
 import { Route as AuthenticatedSettingsAppearanceRouteImport } from './routes/_authenticated/settings/appearance'
 import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
+import { Route as AuthenticatedDecksSharedRouteImport } from './routes/_authenticated/decks/shared'
 import { Route as AuthenticatedDecksDeckIdRouteImport } from './routes/_authenticated/decks/$deckId'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -180,6 +181,12 @@ const AuthenticatedErrorsErrorRoute =
     path: '/errors/$error',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDecksSharedRoute =
+  AuthenticatedDecksSharedRouteImport.update({
+    id: '/decks/shared',
+    path: '/decks/shared',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedDecksDeckIdRoute =
   AuthenticatedDecksDeckIdRouteImport.update({
     id: '/decks/$deckId',
@@ -201,6 +208,7 @@ export interface FileRoutesByFullPath {
   '/500': typeof errors500Route
   '/503': typeof errors503Route
   '/decks/$deckId': typeof AuthenticatedDecksDeckIdRoute
+  '/decks/shared': typeof AuthenticatedDecksSharedRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
@@ -229,6 +237,7 @@ export interface FileRoutesByTo {
   '/503': typeof errors503Route
   '/': typeof AuthenticatedIndexRoute
   '/decks/$deckId': typeof AuthenticatedDecksDeckIdRoute
+  '/decks/shared': typeof AuthenticatedDecksSharedRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
@@ -260,6 +269,7 @@ export interface FileRoutesById {
   '/(errors)/503': typeof errors503Route
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/decks/$deckId': typeof AuthenticatedDecksDeckIdRoute
+  '/_authenticated/decks/shared': typeof AuthenticatedDecksSharedRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/_authenticated/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
@@ -291,6 +301,7 @@ export interface FileRouteTypes {
     | '/500'
     | '/503'
     | '/decks/$deckId'
+    | '/decks/shared'
     | '/errors/$error'
     | '/settings/account'
     | '/settings/appearance'
@@ -319,6 +330,7 @@ export interface FileRouteTypes {
     | '/503'
     | '/'
     | '/decks/$deckId'
+    | '/decks/shared'
     | '/errors/$error'
     | '/settings/account'
     | '/settings/appearance'
@@ -349,6 +361,7 @@ export interface FileRouteTypes {
     | '/(errors)/503'
     | '/_authenticated/'
     | '/_authenticated/decks/$deckId'
+    | '/_authenticated/decks/shared'
     | '/_authenticated/errors/$error'
     | '/_authenticated/settings/account'
     | '/_authenticated/settings/appearance'
@@ -570,6 +583,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedErrorsErrorRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/decks/shared': {
+      id: '/_authenticated/decks/shared'
+      path: '/decks/shared'
+      fullPath: '/decks/shared'
+      preLoaderRoute: typeof AuthenticatedDecksSharedRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/decks/$deckId': {
       id: '/_authenticated/decks/$deckId'
       path: '/decks/$deckId'
@@ -607,6 +627,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRouteRoute: typeof AuthenticatedSettingsRouteRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedDecksDeckIdRoute: typeof AuthenticatedDecksDeckIdRoute
+  AuthenticatedDecksSharedRoute: typeof AuthenticatedDecksSharedRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
   AuthenticatedAppsIndexRoute: typeof AuthenticatedAppsIndexRoute
   AuthenticatedCardsIndexRoute: typeof AuthenticatedCardsIndexRoute
@@ -622,6 +643,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRouteRoute: AuthenticatedSettingsRouteRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedDecksDeckIdRoute: AuthenticatedDecksDeckIdRoute,
+  AuthenticatedDecksSharedRoute: AuthenticatedDecksSharedRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
   AuthenticatedAppsIndexRoute: AuthenticatedAppsIndexRoute,
   AuthenticatedCardsIndexRoute: AuthenticatedCardsIndexRoute,

@@ -84,9 +84,11 @@ function toText(value: string | null): string {
   return !value || value === 'NULL' ? '' : value.trim()
 }
 
-/** Drops printing suffixes: "Nami (016) (Parallel)" becomes "Nami". */
+/** Drops suffixes: "Nami (016) (Parallel)" and "Brook - ST01-011". */
 function cleanName(name: string): string {
-  return name.replace(/(\s+\([^()]*\))+$/, '').trim()
+  return name
+    .replace(/(\s+\([^()]*\)|\s+\[[^\]]*\]|\s+-\s+[A-Z]+\d*-\d{3})+$/, '')
+    .trim()
 }
 
 export function toCard(raw: ApiCard): Card | null {
@@ -127,6 +129,10 @@ export type CardFilters = {
   set: string
   color: CardColor | 'all'
   type: CardType | 'all'
+  /** A cost, where 10 also covers every higher cost. */
+  cost: string
+  /** A counter value, where 0 means no counter. */
+  counter: string
 }
 
 export const emptyFilters: CardFilters = {
@@ -134,6 +140,8 @@ export const emptyFilters: CardFilters = {
   set: 'all',
   color: 'all',
   type: 'all',
+  cost: 'all',
+  counter: 'all',
 }
 
 export function filterCards(cards: Card[], filters: CardFilters): Card[] {
@@ -143,8 +151,39 @@ export function filterCards(cards: Card[], filters: CardFilters): Card[] {
     if (filters.type !== 'all' && card.type !== filters.type) return false
     if (filters.color !== 'all' && !card.colors.includes(filters.color))
       return false
+    if (
+      filters.cost !== 'all' &&
+      (card.cost === null || Math.min(card.cost, 10) !== Number(filters.cost))
+    )
+      return false
+    if (
+      filters.counter !== 'all' &&
+      (card.type !== 'Character' ||
+        (card.counter ?? 0) !== Number(filters.counter))
+    )
+      return false
     const text =
       `${card.id} ${card.name} ${card.traits} ${card.effect}`.toLowerCase()
     return words.every((word) => text.includes(word))
   })
+}
+
+export const CARD_SORTS = {
+  id: 'รหัส',
+  cost: 'คอสต์น้อยไปมาก',
+  power: 'พลังมากไปน้อย',
+} as const
+export type CardSort = keyof typeof CARD_SORTS
+
+export function sortCards(cards: Card[], sort: CardSort): Card[] {
+  const byId = (a: Card, b: Card) => a.id.localeCompare(b.id)
+  if (sort === 'cost')
+    return [...cards].sort(
+      (a, b) => (a.cost ?? 99) - (b.cost ?? 99) || byId(a, b)
+    )
+  if (sort === 'power')
+    return [...cards].sort(
+      (a, b) => (b.power ?? -1) - (a.power ?? -1) || byId(a, b)
+    )
+  return cards
 }
