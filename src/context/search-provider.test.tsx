@@ -55,6 +55,24 @@ async function openCommandPalette(
   )
 }
 
+vi.mock('@/components/layout/data/sidebar-data', () => ({
+  sidebarData: {
+    navGroups: [
+      {
+        title: 'General',
+        items: [
+          { title: 'Dashboard', url: '/' },
+          { title: 'Tasks', url: '/tasks' },
+          {
+            title: 'Settings',
+            items: [{ title: 'Account', url: '/settings/account' }],
+          },
+        ],
+      },
+    ],
+  },
+}))
+
 describe('SearchProvider and CommandMenu', () => {
   beforeEach(() => {
     vi.clearAllMocks()

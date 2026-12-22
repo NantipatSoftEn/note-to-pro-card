@@ -21,6 +21,16 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  server: {
+    proxy: {
+      // Card data. Production uses the matching redirect in netlify.toml.
+      '/optcg-api': {
+        target: 'https://optcgapi.com',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/optcg-api/, '/api'),
+      },
+    },
+  },
   test: {
     silent: 'passed-only',
     unstubEnvs: true,
