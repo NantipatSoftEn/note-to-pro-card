@@ -1,0 +1,69 @@
+import { z } from 'zod'
+import { type CollectionData } from '@/stores/collection-store'
+import { CARD_COLORS, CARD_TYPES } from '@/features/cards/data/card'
+import { idbEntries, idbSet } from '@/features/cards/lib/idb'
+
+const cardSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  type: z.enum(CARD_TYPES),
+  colors: z.array(z.enum(CARD_COLORS)),
+  cost: z.number().nullable(),
+  power: z.number().nullable(),
+  counter: z.number().nullable(),
+  life: z.number().nullable(),
+  attribute: z.string(),
+  traits: z.string(),
+  rarity: z.string(),
+  setId: z.string(),
+  setName: z.string(),
+  effect: z.string(),
+  custom: z.boolean().optional(),
+})
+
+const backupSchema = z.object({
+  app: z.literal('note-to-pro-card'),
+  version: z.literal(1),
+  notes: z.record(
+    z.string(),
+    z.object({ text: z.string(), thai: z.string(), updatedAt: z.number() })
+  ),
+  customCards: z.array(cardSchema),
+  decks: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      leaderId: z.string().nullable(),
+      cards: z.record(z.string(), z.number().int().positive()),
+      note: z.string(),
+      updatedAt: z.number(),
+    })
+  ),
+  photos: z.record(z.string(), z.string().startsWith('data:image/')),
+})
+
+export async function createBackup({
+  notes,
+  customCards,
+  decks,
+}: CollectionData): Promise<string> {
+  const photos = Object.fromEntries(await idbEntries<string>('photos'))
+  return JSON.stringify({
+    app: 'note-to-pro-card',
+    version: 1,
+    notes,
+    customCards,
+    decks,
+    photos,
+  })
+}
+
+/** Restores the photos and returns the rest of the backup for the store. */
+export async function readBackup(json: string): Promise<CollectionData> {
+  const { photos, notes, customCards, decks } = backupSchema.parse(
+    JSON.parse(json)
+  )
+  for (const [cardId, photo] of Object.entries(photos))
+    await idbSet('photos', cardId, photo)
+  return { notes, customCards, decks }
+}

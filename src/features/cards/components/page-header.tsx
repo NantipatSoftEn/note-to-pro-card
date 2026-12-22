@@ -1,0 +1,41 @@
+import { type ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import { Header } from '@/components/layout/header'
+import { ThemeSwitch } from '@/components/theme-switch'
+import { type useCards } from '../data/use-cards'
+
+export function PageHeader({ children }: { children?: ReactNode }) {
+  return (
+    <Header fixed>
+      <div className='min-w-0 flex-1'>{children}</div>
+      <ThemeSwitch />
+    </Header>
+  )
+}
+
+/** Tells the user when card data is still loading or did not load. */
+export function CardDataStatus({
+  isLoading,
+  isError,
+  retry,
+}: Pick<ReturnType<typeof useCards>, 'isLoading' | 'isError' | 'retry'>) {
+  if (isLoading)
+    return (
+      <p role='status' className='text-sm text-muted-foreground'>
+        กำลังโหลดข้อมูลการ์ด ครั้งแรกอาจใช้เวลาสักครู่
+      </p>
+    )
+  if (isError)
+    return (
+      <div
+        role='alert'
+        className='flex flex-wrap items-center gap-3 rounded-md border p-3 text-sm'
+      >
+        <span>โหลดข้อมูลการ์ดบางส่วนไม่สำเร็จ โน้ตและเด็คของคุณยังอยู่ครบ</span>
+        <Button size='sm' variant='outline' onClick={retry}>
+          ลองใหม่
+        </Button>
+      </div>
+    )
+  return null
+}
