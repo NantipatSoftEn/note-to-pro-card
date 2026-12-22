@@ -15,6 +15,7 @@ import {
 } from '@/features/cards/components/page-header'
 import { type Card } from '@/features/cards/data/card'
 import { useCards } from '@/features/cards/data/use-cards'
+import { useSync } from '@/features/sync/sync'
 import { createBackup, readBackup } from './backup'
 
 function BackupButtons() {
@@ -67,6 +68,7 @@ function BackupButtons() {
 export function Notes() {
   const cardData = useCards()
   const notes = useCollection((state) => state.notes)
+  const email = useSync((state) => state.email)
   const [selected, setSelected] = useState<Card | null>(null)
   const entries = Object.entries(notes).sort(
     ([, a], [, b]) => b.updatedAt - a.updatedAt
@@ -80,8 +82,9 @@ export function Notes() {
           <div>
             <h1 className='text-2xl font-bold tracking-tight'>โน้ตของฉัน</h1>
             <p className='text-sm text-muted-foreground'>
-              โน้ต เด็ค และรูปเก็บไว้ในเบราว์เซอร์เครื่องนี้
-              สำรองไว้ก่อนล้างข้อมูลหรือเปลี่ยนเครื่อง
+              {email
+                ? 'โน้ตและเด็คซิงก์กับบัญชีของคุณ ส่วนรูปอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น'
+                : 'โน้ต เด็ค และรูปเก็บไว้ในเบราว์เซอร์เครื่องนี้ สำรองไว้ก่อนล้างข้อมูลหรือเปลี่ยนเครื่อง'}
             </p>
           </div>
           <BackupButtons />

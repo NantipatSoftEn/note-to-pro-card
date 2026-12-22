@@ -25,7 +25,14 @@ export type CollectionData = {
   decks: Deck[]
 }
 
+/** When each deleted item was deleted, so that a sync can pass it on. */
+export type Deletions = Record<'notes' | 'customCards' | 'decks', Times>
+type Times = Record<string, number>
+
 type CollectionState = CollectionData & {
+  deleted: Deletions
+  /** The account this data was last synced with. */
+  owner: string | null
   saveNote: (cardId: string, note: Pick<CardNote, 'text' | 'thai'>) => void
   saveCustomCard: (card: Card) => void
   deleteCustomCard: (cardId: string) => void
@@ -35,6 +42,29 @@ type CollectionState = CollectionData & {
   deleteDeck: (deckId: string) => void
   /** Adds imported data. An imported item replaces one with the same id. */
   merge: (data: CollectionData) => void
+  /** Replaces everything with the result of a sync. */
+  applySync: (data: CollectionData & { deleted: Deletions }) => void
+  /** Clears the data first when it belongs to another account. */
+  setOwner: (userId: string) => void
+}
+
+const emptyCollection = {
+  notes: {},
+  customCards: [],
+  decks: [],
+  deleted: { notes: {}, customCards: {}, decks: {} },
+}
+
+function without<T>(record: Record<string, T>, id: string) {
+  const { [id]: _, ...rest } = record
+  return rest
+}
+
+/** Makes an imported item win over a newer edit or deletion of the same item. */
+function asNewest<T extends { updatedAt?: number }>(item: T, known = 0): T {
+  return (item.updatedAt ?? 0) > known || !known
+    ? item
+    : { ...item, updatedAt: Date.now() }
 }
 
 function mergeById<T extends { id: string }>(current: T[], added: T[]): T[] {
@@ -42,17 +72,27 @@ function mergeById<T extends { id: string }>(current: T[], added: T[]): T[] {
   return [...added, ...current.filter((item) => !ids.has(item.id))]
 }
 
+function markDeleted(
+  { deleted }: { deleted: Deletions },
+  kind: keyof Deletions,
+  id: string
+): Deletions {
+  return { ...deleted, [kind]: { ...deleted[kind], [id]: Date.now() } }
+}
+
 export const useCollection = create<CollectionState>()(
   persist(
     (set) => ({
-      notes: {},
-      customCards: [],
-      decks: [],
+      ...emptyCollection,
+      owner: null,
 
       saveNote: (cardId, { text, thai }) =>
         set((state) => {
-          const { [cardId]: _, ...rest } = state.notes
-          if (!text.trim() && !thai.trim()) return { notes: rest }
+          const rest = without(state.notes, cardId)
+          if (!text.trim() && !thai.trim()) {
+            if (!state.notes[cardId]) return state
+            return { notes: rest, deleted: markDeleted(state, 'notes', cardId) }
+          }
           return {
             notes: { ...rest, [cardId]: { text, thai, updatedAt: Date.now() } },
           }
@@ -61,13 +101,14 @@ export const useCollection = create<CollectionState>()(
       saveCustomCard: (card) =>
         set((state) => ({
           customCards: mergeById(state.customCards, [
-            { ...card, custom: true },
+            { ...card, custom: true, updatedAt: Date.now() },
           ]),
         })),
 
       deleteCustomCard: (cardId) =>
         set((state) => ({
           customCards: state.customCards.filter((card) => card.id !== cardId),
+          deleted: markDeleted(state, 'customCards', cardId),
         })),
 
       createDeck: (deck) => {
@@ -111,14 +152,48 @@ export const useCollection = create<CollectionState>()(
       deleteDeck: (deckId) =>
         set((state) => ({
           decks: state.decks.filter((deck) => deck.id !== deckId),
+          deleted: markDeleted(state, 'decks', deckId),
         })),
 
       merge: (data) =>
-        set((state) => ({
-          notes: { ...state.notes, ...data.notes },
-          customCards: mergeById(state.customCards, data.customCards),
-          decks: mergeById(state.decks, data.decks),
-        })),
+        set((state) => {
+          const { deleted } = state
+          const times = (items: { id: string; updatedAt?: number }[]) =>
+            new Map(items.map((item) => [item.id, item.updatedAt]))
+          const cardTimes = times(state.customCards)
+          const deckTimes = times(state.decks)
+          const notes = Object.entries(data.notes).map(([id, note]) => [
+            id,
+            asNewest(note, state.notes[id]?.updatedAt ?? deleted.notes[id]),
+          ])
+          return {
+            notes: { ...state.notes, ...Object.fromEntries(notes) },
+            customCards: mergeById(
+              state.customCards,
+              data.customCards.map((card) =>
+                asNewest(
+                  card,
+                  cardTimes.get(card.id) ?? deleted.customCards[card.id]
+                )
+              )
+            ),
+            decks: mergeById(
+              state.decks,
+              data.decks.map((deck) =>
+                asNewest(deck, deckTimes.get(deck.id) ?? deleted.decks[deck.id])
+              )
+            ),
+          }
+        }),
+
+      applySync: (data) => set(data),
+
+      setOwner: (userId) =>
+        set((state) =>
+          state.owner && state.owner !== userId
+            ? { ...emptyCollection, owner: userId }
+            : { owner: userId }
+        ),
     }),
     { name: 'note-to-pro-card', version: 1 }
   )

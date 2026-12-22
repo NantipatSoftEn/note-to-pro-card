@@ -29,6 +29,8 @@ export type Card = {
   /** English effect text. Empty when the card has no effect. */
   effect: string
   custom?: boolean
+  /** When a custom card was last saved. */
+  updatedAt?: number
 }
 
 export const colorLabel: Record<CardColor, string> = {
