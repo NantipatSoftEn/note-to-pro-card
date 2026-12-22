@@ -19,6 +19,7 @@ const cardSchema = z.object({
   setName: z.string(),
   effect: z.string(),
   custom: z.boolean().optional(),
+  updatedAt: z.number().optional(),
 })
 
 const backupSchema = z.object({

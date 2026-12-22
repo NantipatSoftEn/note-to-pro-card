@@ -18,8 +18,9 @@ pnpm run dev
 
 - Card data comes from [optcgapi.com](https://optcgapi.com). Each set is cached in
   the browser for 7 days.
-- Notes and decks are in `localStorage`; photos are in IndexedDB. Nothing is
-  sent to a server.
+- Notes and decks are in `localStorage`; photos are in IndexedDB.
+- Signing in also syncs notes, decks and custom cards with Supabase. The newest
+  edit of each item wins. Photos stay on the device. See [Sync](#sync).
 - Thai summaries come from the wording rules in
   `src/features/cards/data/effect-thai.ts`. Wording without a rule stays in
   English.
@@ -29,6 +30,20 @@ pnpm run dev
   show them. Each card links to the official card list, and users can add their own
   photos, several at once. This is an unofficial fan project and is not
   affiliated with Bandai or the ONE PIECE rights holders.
+
+## Sync
+
+Sync is off until these are set, in `.env.local` or at the host:
+
+```bash
+VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+1. Run the SQL in `supabase/migrations`. It creates the `cards` schema, where each
+   user can only reach their own rows.
+2. In the Supabase dashboard, add `cards` to the exposed schemas of the Data API.
+3. Sign in with an account that exists in that project. The app has no sign-up page.
 
 ## Template
 
