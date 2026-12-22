@@ -1,6 +1,5 @@
 import { type Deck } from '@/stores/collection-store'
 import { type Card } from '@/features/cards/data/card'
-import { hasTrigger } from '@/features/cards/data/effect-thai'
 
 export const DECK_SIZE = 50
 export const MAX_COPIES = 4
@@ -46,10 +45,7 @@ export function matchesLeader(card: Card, leader: Card | undefined): boolean {
   return !leader || card.colors.every((color) => leader.colors.includes(color))
 }
 
-export function checkDeck(
-  deck: Pick<Deck, 'leaderId' | 'cards'>,
-  byId: Map<string, Card>
-): DeckIssue[] {
+export function checkDeck(deck: Deck, byId: Map<string, Card>): DeckIssue[] {
   const issues: DeckIssue[] = []
   const error = (text: string) => issues.push({ level: 'error', text })
   const warning = (text: string) => issues.push({ level: 'warning', text })
@@ -104,10 +100,7 @@ export function checkDeck(
 }
 
 /** Number of cards at each cost. The last bucket holds that cost and above. */
-export function costCurve(
-  deck: Pick<Deck, 'cards'>,
-  byId: Map<string, Card>
-): number[] {
+export function costCurve(deck: Deck, byId: Map<string, Card>): number[] {
   const curve = Array.from({ length: 11 }, () => 0)
   for (const [id, copies] of Object.entries(deck.cards)) {
     const cost = byId.get(id)?.cost
@@ -116,61 +109,7 @@ export function costCurve(
   return curve
 }
 
-export type DeckStats = {
-  characters: number
-  events: number
-  stages: number
-  counter2000: number
-  counter1000: number
-  triggers: number
-  averageCost: number | null
-}
-
-export function deckStats(deck: Pick<Deck, 'cards'>, byId: Map<string, Card>) {
-  const stats: DeckStats = {
-    characters: 0,
-    events: 0,
-    stages: 0,
-    counter2000: 0,
-    counter1000: 0,
-    triggers: 0,
-    averageCost: null,
-  }
-  let costs = 0
-  let costed = 0
-  for (const [id, copies] of Object.entries(deck.cards)) {
-    const card = byId.get(id)
-    if (!card) continue
-    if (card.type === 'Character') stats.characters += copies
-    if (card.type === 'Event') stats.events += copies
-    if (card.type === 'Stage') stats.stages += copies
-    if (card.counter === 2000) stats.counter2000 += copies
-    if (card.counter === 1000) stats.counter1000 += copies
-    if (hasTrigger(card.effect)) stats.triggers += copies
-    if (card.cost !== null) {
-      costs += card.cost * copies
-      costed += copies
-    }
-  }
-  if (costed > 0) stats.averageCost = costs / costed
-  return stats
-}
-
-/** Deck rows by cost, then number. Cards without data come last. */
-export function deckRows(deck: Pick<Deck, 'cards'>, byId: Map<string, Card>) {
-  return Object.entries(deck.cards)
-    .map(([id, copies]) => ({ id, copies, card: byId.get(id) }))
-    .sort(
-      (a, b) =>
-        (a.card?.cost ?? 99) - (b.card?.cost ?? 99) || a.id.localeCompare(b.id)
-    )
-}
-
-/** The deck's cards in one line, for a share link. */
-export const toCardParam = (deck: Pick<Deck, 'cards'>): string =>
-  toDeckList({ leaderId: null, cards: deck.cards }).replace(/\n/g, ',')
-
-export function toDeckList(deck: Pick<Deck, 'leaderId' | 'cards'>): string {
+export function toDeckList(deck: Deck): string {
   const rows = Object.entries(deck.cards)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([id, copies]) => `${copies}x${id}`)
@@ -184,7 +123,7 @@ export function parseDeckList(
 ): Pick<Deck, 'leaderId' | 'cards'> {
   let leaderId: string | null = null
   const cards: Record<string, number> = {}
-  for (const row of text.split(/[\n,]/)) {
+  for (const row of text.split('\n')) {
     const match = row.match(/^\s*(\d+)\s*x?\s*([A-Z]+\d*-\d+)\b/i)
     if (!match) continue
     const id = match[2].toUpperCase()

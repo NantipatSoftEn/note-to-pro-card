@@ -605,10 +605,6 @@ function splitSentences(body: string): string[] {
     .filter(Boolean)
 }
 
-/** Whether the card itself has a Trigger, not only mentions the word. */
-export const hasTrigger = (effect: string): boolean =>
-  explainEffect(effect).some((block) => block.tags.includes(TIMINGS.trigger))
-
 /** Reminder text such as "(This card can attack ...)", but not "(Bentham)". */
 const REMINDER = /\s*\([A-Z][^()]*\s[^()]*\)/g
 

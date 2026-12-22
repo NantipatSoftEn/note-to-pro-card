@@ -65,11 +65,9 @@ export function CardFace({
           {card.traits}
         </div>
       </div>
-      <div className='flex justify-between px-2.5 py-1.5 text-[10px] whitespace-nowrap text-muted-foreground'>
+      <div className='flex justify-between px-2.5 py-1.5 text-[10px] text-muted-foreground'>
         <span>{typeLabel[card.type]}</span>
-        {card.counter !== null && (
-          <span className='@max-[8rem]:hidden'>เคาน์เตอร์ +{card.counter}</span>
-        )}
+        {card.counter !== null && <span>เคาน์เตอร์ +{card.counter}</span>}
       </div>
     </div>
   )

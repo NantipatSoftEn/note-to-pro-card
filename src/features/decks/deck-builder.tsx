@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
-import { LayoutGrid, List, Minus, Plus } from 'lucide-react'
-import { toast } from 'sonner'
+import { CircleCheck, CircleX, Minus, Plus, TriangleAlert } from 'lucide-react'
 import { type Deck, useCollection } from '@/stores/collection-store'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -19,14 +18,13 @@ import {
 } from '@/features/cards/components/page-header'
 import { type Card, typeLabel } from '@/features/cards/data/card'
 import { useCards } from '@/features/cards/data/use-cards'
-import { DeckCheck } from './components/deck-check'
-import { DeckGallery } from './components/deck-gallery'
+import { CostCurve } from './components/cost-curve'
 import { DeckListDialog } from './components/deck-list-dialog'
-import { DeckStatsView } from './components/deck-stats'
-import { ShareDeck } from './components/share-deck'
 import {
+  BAN_LIST,
+  checkDeck,
+  costCurve,
   DECK_SIZE,
-  deckRows,
   deckSize,
   matchesLeader,
   maxCopies,
@@ -75,6 +73,45 @@ function Copies({
   )
 }
 
+function DeckCheck({ deck, byId }: { deck: Deck; byId: Map<string, Card> }) {
+  const issues = checkDeck(deck, byId)
+  return (
+    <section className='space-y-2 text-sm'>
+      <h2 className='font-medium'>ตรวจกติกา</h2>
+      {!issues.some((issue) => issue.level === 'error') && (
+        <p className='flex gap-2'>
+          <CircleCheck className='mt-0.5 size-4 shrink-0 text-primary' />
+          ผ่านทุกข้อที่เว็บตรวจได้
+        </p>
+      )}
+      <ul className='space-y-1'>
+        {issues.map((issue) => (
+          <li key={issue.text} className='flex gap-2'>
+            {issue.level === 'error' ? (
+              <CircleX className='mt-0.5 size-4 shrink-0 text-destructive' />
+            ) : (
+              <TriangleAlert className='mt-0.5 size-4 shrink-0 text-muted-foreground' />
+            )}
+            {issue.text}
+          </li>
+        ))}
+      </ul>
+      <p className='text-xs text-muted-foreground'>
+        ใช้{' '}
+        <a
+          className='underline'
+          href={BAN_LIST.url}
+          target='_blank'
+          rel='noreferrer'
+        >
+          รายการแบน
+        </a>{' '}
+        ณ {BAN_LIST.effective} และยังไม่ตรวจบล็อกของฟอร์แมต Standard
+      </p>
+    </section>
+  )
+}
+
 function DeckPanel({
   deck,
   byId,
@@ -86,8 +123,12 @@ function DeckPanel({
 }) {
   const updateDeck = useCollection((state) => state.updateDeck)
   const leader = deck.leaderId ? byId.get(deck.leaderId) : undefined
-  const rows = deckRows(deck, byId)
-  const [view, setView] = useState<'pictures' | 'list'>('pictures')
+  const rows = Object.keys(deck.cards)
+    .map((id) => ({ id, card: byId.get(id) }))
+    .sort(
+      (a, b) =>
+        (a.card?.cost ?? 99) - (b.card?.cost ?? 99) || a.id.localeCompare(b.id)
+    )
 
   return (
     <div className='space-y-6'>
@@ -129,58 +170,31 @@ function DeckPanel({
 
       {rows.length > 0 && (
         <>
-          <section className='space-y-3'>
-            <div className='flex items-center justify-between'>
-              <h2 className='text-sm font-medium'>การ์ดในเด็ค</h2>
-              <div className='flex gap-1'>
-                <Button
-                  size='sm'
-                  variant={view === 'pictures' ? 'secondary' : 'ghost'}
-                  aria-pressed={view === 'pictures'}
-                  onClick={() => setView('pictures')}
+          <CostCurve curve={costCurve(deck, byId)} />
+          <ul className='divide-y'>
+            {rows.map(({ id, card }) => (
+              <li key={id} className='flex items-center gap-3 py-2'>
+                <span className='w-6 shrink-0 text-center font-semibold tabular-nums'>
+                  {card?.cost ?? '–'}
+                </span>
+                <button
+                  type='button'
+                  className='min-w-0 flex-1 text-start'
+                  disabled={!card}
+                  onClick={() => card && onOpen(card)}
                 >
-                  <LayoutGrid /> รูป
-                </Button>
-                <Button
-                  size='sm'
-                  variant={view === 'list' ? 'secondary' : 'ghost'}
-                  aria-pressed={view === 'list'}
-                  onClick={() => setView('list')}
-                >
-                  <List /> รายการ
-                </Button>
-              </div>
-            </div>
-            {view === 'pictures' ? (
-              <DeckGallery rows={rows} onOpen={onOpen} />
-            ) : (
-              <ul className='divide-y'>
-                {rows.map(({ id, card }) => (
-                  <li key={id} className='flex items-center gap-3 py-2'>
-                    <span className='w-6 shrink-0 text-center font-semibold tabular-nums'>
-                      {card?.cost ?? '–'}
-                    </span>
-                    <button
-                      type='button'
-                      className='min-w-0 flex-1 text-start'
-                      disabled={!card}
-                      onClick={() => card && onOpen(card)}
-                    >
-                      <span className='block truncate text-sm font-medium'>
-                        {card?.name ?? id}
-                      </span>
-                      <span className='block text-xs text-muted-foreground'>
-                        {id}
-                        {card && ` · ${typeLabel[card.type]}`}
-                      </span>
-                    </button>
-                    <Copies deck={deck} id={id} card={card} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <DeckStatsView deck={deck} byId={byId} />
+                  <span className='block truncate text-sm font-medium'>
+                    {card?.name ?? id}
+                  </span>
+                  <span className='block text-xs text-muted-foreground'>
+                    {id}
+                    {card && ` · ${typeLabel[card.type]}`}
+                  </span>
+                </button>
+                <Copies deck={deck} id={id} card={card} />
+              </li>
+            ))}
+          </ul>
         </>
       )}
 
@@ -206,7 +220,6 @@ export function DeckBuilder() {
     state.decks.find((item) => item.id === deckId)
   )
   const updateDeck = useCollection((state) => state.updateDeck)
-  const setCopies = useCollection((state) => state.setCopies)
   const deleteDeck = useCollection((state) => state.deleteDeck)
   const navigate = useNavigate()
   const cardData = useCards()
@@ -237,19 +250,6 @@ export function DeckBuilder() {
         </Main>
       </>
     )
-  }
-
-  const pick = (card: Card) => {
-    if (card.type === 'Leader') {
-      updateDeck(deck.id, { leaderId: card.id })
-      return
-    }
-    const copies = deck.cards[card.id] ?? 0
-    if (copies >= maxCopies(card)) {
-      toast.info(`${card.name} ใส่ครบ ${copies} ใบแล้ว`)
-      return
-    }
-    setCopies(deck.id, card.id, copies + 1)
   }
 
   const renderAction = (card: Card) =>
@@ -283,9 +283,8 @@ export function DeckBuilder() {
       <Main fluid className='space-y-4'>
         <div className='flex flex-wrap items-center gap-2'>
           <h1 className='me-auto text-xl font-bold tracking-tight'>
-            {deck.leaderId ? 'คลิกการ์ดเพื่อใส่เด็ค' : 'เลือกลีดเดอร์ก่อน'}
+            {deck.leaderId ? 'เลือกการ์ดเข้าเด็ค' : 'เลือกลีดเดอร์ก่อน'}
           </h1>
-          <ShareDeck deck={deck} byId={byId} />
           <DeckListDialog deck={deck} byId={byId} />
           <Button
             size='sm'
@@ -299,7 +298,7 @@ export function DeckBuilder() {
 
         <Tabs
           defaultValue='cards'
-          className='gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-8'
+          className='gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8'
         >
           <TabsList className='w-full lg:hidden'>
             <TabsTrigger value='cards'>การ์ด</TabsTrigger>
@@ -318,8 +317,6 @@ export function DeckBuilder() {
               key={deck.leaderId ? 'cards' : 'leaders'}
               cards={choices}
               onOpen={setSelected}
-              onPick={pick}
-              countOf={(card) => deck.cards[card.id] ?? 0}
               renderAction={renderAction}
             />
           </TabsContent>
