@@ -1,9 +1,3 @@
-# Card data. Development uses the matching proxy in vite.config.ts.
-[[redirects]]
-  from = "/optcg-api/*"
-  to = "https://optcgapi.com/api/:splat"
-  status = 200
-
 [[redirects]]
   from = "/*"
   to = "/index.html"

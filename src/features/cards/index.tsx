@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Main } from '@/components/layout/main'
 import { AddCardDialog } from './components/add-card-dialog'
+import { AddPhotosDialog } from './components/add-photos-dialog'
 import { CardBrowser } from './components/card-browser'
 import { CardSheet } from './components/card-sheet'
 import { CardDataStatus, PageHeader } from './components/page-header'
@@ -17,7 +18,10 @@ export function Cards() {
       <Main className='space-y-4'>
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <h1 className='text-2xl font-bold tracking-tight'>คลังการ์ด</h1>
-          <AddCardDialog />
+          <div className='flex flex-wrap gap-2'>
+            <AddPhotosDialog byId={cardData.byId} />
+            <AddCardDialog />
+          </div>
         </div>
         <CardDataStatus {...cardData} />
         <CardBrowser cards={cardData.cards} onOpen={setSelected} />

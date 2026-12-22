@@ -45,6 +45,7 @@ function timingLabel(tag: string): string | undefined {
 }
 
 const DURATIONS: [RegExp, string][] = [
+  [/ at the end of this turn$/i, 'ตอนจบเทิร์นนี้'],
   [/ during this turn$/i, 'ในเทิร์นนี้'],
   [/ during this battle$/i, 'ในแบทเทิลนี้'],
   [/ until the start of your next turn$/i, 'จนถึงต้นเทิร์นหน้าของเรา'],
@@ -63,32 +64,47 @@ const COLORS: Record<string, string> = {
   yellow: 'สีเหลือง',
 }
 
-const compare = (word: string | undefined) =>
-  word === 'less' ? 'ไม่เกิน ' : word === 'more' ? 'ตั้งแต่ ' : ''
-const orMore = (word: string | undefined) => (word === 'more' ? ' ขึ้นไป' : '')
+const atMost = (value: string, word: string | undefined) =>
+  value +
+  (word === 'less' ? ' หรือต่ำกว่า' : word === 'more' ? ' หรือสูงกว่า' : '')
 
 const SUFFIXES: [RegExp, (m: RegExpMatchArray) => string][] = [
   [
     / with a (base )?cost of (\d+)(?: or (less|more))?$/i,
-    (m) =>
-      `${m[1] ? 'คอสต์ตั้งต้น' : 'คอสต์'} ${compare(m[3])}${m[2]}${orMore(m[3])}`,
+    (m) => `คอสต์${m[1] ? 'ตั้งต้น' : ''} ${atMost(m[2], m[3])}`,
   ],
   [
-    / with (\d+) (base )?power(?: or (less|more))?$/i,
-    (m) =>
-      `${m[2] ? 'พลังตั้งต้น' : 'พลัง'} ${compare(m[3])}${m[1]}${orMore(m[3])}`,
+    / with (?:a )?(\d+) (base )?power(?: or (less|more))?$/i,
+    (m) => `พลัง${m[2] ? 'ตั้งต้น' : ''} ${atMost(m[1], m[3])}`,
   ],
-  [/ with a \[Trigger\]$/i, () => 'ที่มีทริกเกอร์'],
-  [/ other than \[([^\]]+)\]$/i, (m) => `ที่ไม่ใช่ ${m[1]}`],
-  [/ other than this Character$/i, () => 'ที่ไม่ใช่ตัวนี้'],
+  [
+    / with a cost equal to or less than the number of (your|your opponent's) Life cards$/i,
+    (m) =>
+      `คอสต์ไม่เกินจำนวนไลฟ์${m[1].toLowerCase() === 'your' ? 'เรา' : 'คู่แข่ง'}`,
+  ],
+  [
+    / with a cost equal to or less than the total of your and your opponent's Life cards$/i,
+    () => 'คอสต์ไม่เกินไลฟ์ของสองฝ่ายรวมกัน',
+  ],
+  [
+    / with a type including [{"]([^}"]+)[}"]$/i,
+    (m) => `ประเภทที่มีคำว่า ${m[1]}`,
+  ],
+  [/(?: with| and) a \[Trigger\]$/i, () => 'มีทริกเกอร์'],
+  [/ other than \[([^\]]+)\]$/i, (m) => `ยกเว้น ${m[1]}`],
+  [/ other than this Character$/i, () => 'ยกเว้นตัวนี้'],
+  [/ from your hand or trash$/i, () => 'จากมือหรือแทรชเรา'],
   [/ from your hand$/i, () => 'จากมือเรา'],
   [/ from your trash$/i, () => 'จากแทรชเรา'],
-  [/ on your field$/i, () => 'บนสนามเรา'],
+  [/ (?:on|from) your field$/i, () => 'บนสนามเรา'],
 ]
 
 const NOUNS: [RegExp, string][] = [
   [/^Leader or Character(?: cards?|s)?$/i, 'ลีดเดอร์หรือตัวละคร'],
   [/^Leader or 1 of your Characters$/i, 'ลีดเดอร์หรือตัวละคร 1 ใบ'],
+  [/^Leader or Stage cards?$/i, 'ลีดเดอร์หรือสเตจ'],
+  [/^Character or Stage(?: cards?)?$/i, 'ตัวละครหรือสเตจ'],
+  [/^Life cards?$/i, 'ไลฟ์'],
   [/^Leader(?: cards?)?$/i, 'ลีดเดอร์'],
   [/^Characters?(?: cards?)?$/i, 'ตัวละคร'],
   [/^Events?(?: cards?)?$/i, 'อีเวนต์'],
@@ -126,7 +142,7 @@ function target(phrase: string): string | null {
   rest = rest.replace(
     /^(?:(up to )?(?:a total of )?(\d+) (?:of )?|(all) (?:of )?)/i,
     (_, upTo, number, all) => {
-      count = all ? 'ทั้งหมด' : `${upTo ? 'ไม่เกิน ' : ''}${number} ใบ`
+      count = all ? 'ทั้งหมด' : `${upTo ? 'สูงสุด ' : ''}${number} ใบ`
       return ''
     }
   )
@@ -151,6 +167,13 @@ function target(phrase: string): string | null {
   }
 
   const adjectives: string[] = []
+  rest = rest.replace(
+    /^[{"]([^}"]+)[}"] or [{"]([^}"]+)[}"] type /i,
+    (_, first, second) => {
+      adjectives.push(`ประเภท ${first} หรือ ${second}`)
+      return ''
+    }
+  )
   for (let found = true; found; ) {
     found = false
     rest = rest.replace(
@@ -159,22 +182,23 @@ function target(phrase: string): string | null {
         found = true
         if (state)
           adjectives.push(
-            state.toLowerCase() === 'rested' ? 'ที่นอนอยู่' : 'ที่ตั้งอยู่'
+            state.toLowerCase() === 'rested' ? 'นอนอยู่' : 'ตั้งอยู่'
           )
         if (color) adjectives.push(COLORS[color.toLowerCase()])
         if (trait) adjectives.push(`ประเภท ${trait}`)
-        if (blocker) adjectives.push('ที่มีบล็อกเกอร์')
+        if (blocker) adjectives.push('มีบล็อกเกอร์')
         return ''
       }
     )
   }
 
-  const named = rest.match(/^\[([^\]]+)\]$/)
+  const named = rest.match(/^\[([^\]]+)\](?: cards?)?$/)
   const noun = named
     ? named[1]
     : NOUNS.find(([pattern]) => pattern.test(rest))?.[1]
   if (!noun) return null
-  return [noun + owner, ...adjectives, ...details, count]
+  const filters = [...adjectives, ...details].join(', ')
+  return [noun + owner, count, filters && `(${filters})`]
     .filter(Boolean)
     .join(' ')
 }
@@ -196,6 +220,63 @@ const RULES: Rule[] = [
     /^trash (\d+) cards? from the top of your deck$/i,
     (m) => `ทิ้งการ์ดบนสุดของเด็คลงแทรช ${m[1]} ใบ`,
   ],
+  [
+    /^place (\d+) cards? from your hand at the (top or )?bottom of your deck(?: in any order)?$/i,
+    (m) => `วางการ์ดบนมือ ${m[1]} ใบ${m[2] ? 'บนหรือ' : ''}ใต้เด็ค`,
+  ],
+  [/^shuffle your deck$/i, () => 'สับเด็ค'],
+  [
+    /^reveal (\d+) cards? from the top of your deck$/i,
+    (m) => `เปิดการ์ดบนสุดของเด็ค ${m[1]} ใบ`,
+  ],
+  [
+    /^(?:you may )?turn (\d+) cards? from the top of your Life cards face-(up|down)$/i,
+    (m) =>
+      `${m[2].toLowerCase() === 'up' ? 'หงาย' : 'คว่ำ'}ไลฟ์ใบบนสุดของเรา ${m[1]} ใบ`,
+  ],
+  [/^turn all of your Life cards face-down$/i, () => 'คว่ำไลฟ์ของเราทั้งหมด'],
+  [
+    /^trash (up to )?(\d+) cards? from the top of your( opponent's)? Life cards$/i,
+    (m) =>
+      `ทิ้งไลฟ์ใบบนสุดของ${m[3] ? 'คู่แข่ง' : 'เรา'}ลงแทรช ${m[1] ? 'สูงสุด ' : ''}${m[2]} ใบ`,
+  ],
+  [
+    /^add (up to )?(\d+) cards? from the top of your opponent's Life cards to the owner's hand$/i,
+    (m) =>
+      `ส่งไลฟ์ใบบนสุดของคู่แข่งขึ้นมือเจ้าของ ${m[1] ? 'สูงสุด ' : ''}${m[2]} ใบ`,
+  ],
+  [
+    /^add (.+) to the top of your Life cards( face-up)?$/i,
+    (m) => {
+      if (/from the top of your deck$/i.test(m[1])) return null
+      const thai = target(m[1])
+      return thai && `วาง${thai} ไว้บนสุดของไลฟ์เรา${m[2] ? ' แบบหงาย' : ''}`
+    },
+  ],
+  [
+    /^look at up to 1 card from the top of your or your opponent's Life cards,? and place it at the top or bottom of the Life cards$/i,
+    () => 'ดูไลฟ์ใบบนสุดของเราหรือคู่แข่ง 1 ใบ แล้ววางกลับบนสุดหรือล่างสุด',
+  ],
+  [
+    /^you cannot play Character cards(?: with a base cost of (\d+) or more)?$/i,
+    (m) => `เราลงตัวละคร${m[1] ? `คอสต์ตั้งต้น ${m[1]} ขึ้นไป` : ''}ไม่ได้`,
+  ],
+  [
+    /^return (\d+) DON!! cards? from your field to your DON!! deck$/i,
+    (m) => `คืน DON!! บนสนาม ${m[1]} ใบกลับเด็ค DON!!`,
+  ],
+  [
+    /^your opponent returns (\d+) DON!! cards? from their field to their DON!! deck$/i,
+    (m) => `คู่แข่งคืน DON!! บนสนาม ${m[1]} ใบกลับเด็ค DON!!`,
+  ],
+  [
+    /^under the rules of this game, you may have any number of this card in your deck$/i,
+    () => 'ใส่การ์ดใบนี้ในเด็คกี่ใบก็ได้',
+  ],
+  [
+    /^also treat this card's name as \[([^\]]+)\] according to the rules$/i,
+    (m) => `ถือว่าการ์ดนี้ชื่อ ${m[1]} ด้วย`,
+  ],
   [/^trash the rest$/i, () => 'ที่เหลือลงแทรช'],
   [
     /^your opponent trashes (\d+) cards? from their hand$/i,
@@ -213,6 +294,7 @@ const RULES: Rule[] = [
     /^(?:DON!!\s*[-−–]?\s*(\d+))$/i,
     (m) => `คืน DON!! บนสนาม ${m[1]} ใบกลับเด็ค DON!!`,
   ],
+  [/^\((\d+)\)$/, (m) => `จับ DON!! ของเรา ${m[1]} ใบ นอน`],
   [
     /^add up to (\d+) DON!! cards? from your DON!! deck and (set (?:it|them) as active|rest (?:it|them))$/i,
     (m) =>
@@ -247,8 +329,9 @@ const RULES: Rule[] = [
     onTarget((t) => `เปิด${t} แล้วเอาขึ้นมือ`),
   ],
   [
-    /^place the rest at the bottom of your deck in any order$/i,
-    () => 'ที่เหลือวางใต้เด็ค เรียงเองได้',
+    /^place the rest at the (top or )?bottom of (?:your|the) deck( in any order)?$/i,
+    (m) =>
+      `ที่เหลือวาง${m[1] ? 'บนหรือ' : ''}ใต้เด็ค${m[2] ? ' เรียงเองได้' : ''}`,
   ],
   [
     /^add up to (\d+) cards? from the top of your deck to the top of your Life cards$/i,
@@ -279,27 +362,70 @@ const RULES: Rule[] = [
   [/^play (.+)$/i, onTarget((t) => `ลง${t}`)],
   [/^trash (.+)$/i, onTarget((t) => `ทิ้ง${t} ลงแทรช`)],
   [
-    /^give (.+) [-−–](\d+) power$/i,
+    /^give (.+) [-−–]?(\d+) power$/i,
     onTarget((t, m) => `ลดพลัง${t} ลง ${m[2]}`),
   ],
   [
-    /^give (.+) [-−–](\d+) cost$/i,
+    /^give (.+) [-−–]?(\d+) cost$/i,
     onTarget((t, m) => `ลดคอสต์${t} ลง ${m[2]}`),
   ],
   [
-    /^(.+) gains? (?:an additional )?\+(\d+) power$/i,
-    onTarget((t, m) => `${t} พลัง +${m[2]}`),
+    /^(.+?) gains? (.+)$/i,
+    (m) => {
+      const thai = target(m[1])
+      const gains = m[2].split(' and ').map((gain) => {
+        const number = gain.match(/^(?:an additional )?\+(\d+) (power|cost)$/i)
+        if (number)
+          return `${number[2].toLowerCase() === 'power' ? 'พลัง' : 'คอสต์'} +${number[1]}`
+        const keyword = gain.match(/^\[([^\]]+)\]$/)
+        const label = keyword && KEYWORDS[normaliseTag(keyword[1])]
+        return label ? `ได้${label.split(':')[0]}` : null
+      })
+      return thai && gains.every(Boolean)
+        ? `${thai} ${gains.join(' และ')}`
+        : null
+    },
   ],
   [
-    /^(.+) gains? \[([^\]]+)\]$/i,
+    /^(.+)'s base power becomes (\d+)$/i,
+    onTarget((t, m) => `พลังตั้งต้นของ${t} เป็น ${m[2]}`),
+  ],
+  [/^(.+) cannot attack$/i, onTarget((t) => `${t} โจมตีไม่ได้`)],
+  [/^(.+) cannot be rested$/i, onTarget((t) => `${t} ถูกจับนอนไม่ได้`)],
+  [
+    /^(.+) cannot activate \[Blocker\]$/i,
+    onTarget((t) => `${t} ใช้บล็อกเกอร์ไม่ได้`),
+  ],
+  [
+    /^(.+) will not become active in your opponent's next Refresh Phase$/i,
+    onTarget((t) => `${t} จะไม่ตั้งขึ้นในรีเฟรชเฟสหน้าของคู่แข่ง`),
+  ],
+  [
+    /^(.+) can also attack (?:your opponent's )?active Characters$/i,
+    onTarget((t) => `${t} โจมตีตัวละครที่ตั้งอยู่ได้ด้วย`),
+  ],
+  [
+    /^negate the effect of (.+)$/i,
+    onTarget((t) => `เอฟเฟกต์ของ${t} ใช้ไม่ได้`),
+  ],
+  [
+    /^(.+) cannot be K\.O\.'d( in battle| by (?:your opponent's )?effects)?$/i,
     onTarget(
       (t, m) =>
-        `${t} ได้${KEYWORDS[normaliseTag(m[2])]?.split(':')[0] ?? ` [${m[2]}]`}`
+        `${t} ไม่ถูก K.O.${
+          !m[2]
+            ? ''
+            : /battle/i.test(m[2])
+              ? ' จากการแบทเทิล'
+              : /opponent/i.test(m[2])
+                ? ' ด้วยเอฟเฟกต์ของคู่แข่ง'
+                : ' ด้วยเอฟเฟกต์'
+        }`
     ),
   ],
   [
-    /^(.+) cannot be K\.O\.'d in battle$/i,
-    onTarget((t) => `${t} ไม่ถูก K.O. จากการแบทเทิล`),
+    /^(.+) cannot be removed from the field by your opponent's effects$/i,
+    onTarget((t) => `${t} ไม่ออกจากสนามด้วยเอฟเฟกต์ของคู่แข่ง`),
   ],
 ]
 
@@ -317,7 +443,7 @@ const CONDITIONS: Rule[] = [
             : /DON/i.test(m[4])
               ? 'DON!! บนสนาม'
               : 'การ์ดที่นอนอยู่'
-      return `${who}มี${what} ${compare(m[3])}${m[2]} ใบ${orMore(m[3])}`
+      return `${who}มี${what} ${m[2]} ใบ${m[3].toLowerCase() === 'less' ? 'หรือน้อยกว่า' : 'ขึ้นไป'}`
     },
   ],
   [
@@ -330,6 +456,35 @@ const CONDITIONS: Rule[] = [
   ],
   [/^your Leader is \[([^\]]+)\]$/i, (m) => `ลีดเดอร์เราคือ ${m[1]}`],
   [/^your Leader is multicolored$/i, () => 'ลีดเดอร์เรามีหลายสี'],
+  [/^you do$/i, () => 'ทำตามนั้น'],
+  [
+    /^you have (?:a |an )?((?!\d|no )(?:.*Character.*|\[[^\]]+\]))$/i,
+    onTarget((t) => `เรามี${t} บนสนาม`),
+  ],
+  [
+    /^you don't have (?:a |an )?(\[[^\]]+\])$/i,
+    onTarget((t) => `เราไม่มี${t} บนสนาม`),
+  ],
+  [
+    /^you have (\d+) or more ((?:rested )?Characters.*)$/i,
+    (m) => {
+      const thai = target(m[2])
+      return thai && `เรามี${thai} บนสนาม ${m[1]} ใบขึ้นไป`
+    },
+  ],
+  [
+    /^your opponent has a (Character.*)$/i,
+    onTarget((t) => `คู่แข่งมี${t} บนสนาม`),
+  ],
+  [
+    /^you and your opponent have a total of (\d+) or (less|more) Life cards$/i,
+    (m) =>
+      `ไลฟ์สองฝ่ายรวมกัน ${m[1]} ใบ${m[2].toLowerCase() === 'less' ? 'หรือน้อยกว่า' : 'ขึ้นไป'}`,
+  ],
+  [
+    /^the number of DON!! cards on your field is equal to or less than the number on your opponent's field$/i,
+    () => 'DON!! บนสนามเราไม่มากกว่าของคู่แข่ง',
+  ],
   [
     /^there is a Character with a cost of (\d+) or more$/i,
     (m) => `มีตัวละครคอสต์ตั้งแต่ ${m[1]} ขึ้นไปบนสนาม`,
@@ -345,6 +500,25 @@ function applyRules(rules: Rule[], text: string): string | null {
   return null
 }
 
+/** Every part of a condition joined by "and" must be understood. */
+function condition(text: string): string | null {
+  const whole = applyRules(CONDITIONS, text)
+  if (whole) return whole
+  const at = text.indexOf(' and ')
+  if (at < 0) return null
+  const first = applyRules(CONDITIONS, text.slice(0, at))
+  const second = first && condition(text.slice(at + 5))
+  return second && `${first} และ${second}`
+}
+
+/** "DON!! 1, You may trash 1 card from your hand" is two payments. */
+function payment(text: string): string | null {
+  const parts = text
+    .split(/, (?=You may )|(?<=\(\d+\)|DON!! [-−–]?\d+)\s*(?=You may )/i)
+    .map((part) => clause(part.replace(/^You may /i, '')))
+  return parts.every(Boolean) ? parts.join(' และ') : null
+}
+
 function clause(text: string): string | null {
   const source = text.trim()
   for (const [pattern, thai] of DURATIONS) {
@@ -356,7 +530,7 @@ function clause(text: string): string | null {
   const whole = applyRules(RULES, source)
   if (whole) return whole
 
-  for (const separator of ['; ', ' and ']) {
+  for (const separator of ['; ', ', then ', ', and ', ' and ']) {
     // Try each place, because a target phrase may contain "and" itself.
     for (
       let at = source.indexOf(separator);
@@ -380,18 +554,33 @@ function sentence(text: string): string | null {
     rest = rest.slice(6)
   }
 
-  const cost = rest.match(/^(You may )?([^:]+): (.+)$/i)
+  if (/^choose one:?$/i.test(rest)) return `${prefix}เลือก 1 ข้อ`
+
+  const cost = rest.match(/^(You may )?([^:]+):\s*(.+)$/i)
   if (cost) {
-    const pay = clause(cost[2])
+    const pay = payment(cost[2])
     const result = sentence(cost[3])
     if (!pay || !result) return null
     return `${prefix}${cost[1] ? 'เลือกจ่ายได้' : 'จ่าย'}: ${pay} → ${result}`
   }
 
-  const condition = rest.match(/^If (.+?), (.+)$/i)
-  if (condition) {
-    const when = applyRules(CONDITIONS, condition[1])
-    const result = clause(condition[2])
+  const instead = rest.match(
+    /^If this Character would be (K\.O\.'d|removed from the field by your opponent's effect), you may (.+) instead$/i
+  )
+  if (instead) {
+    const result = clause(instead[2])
+    const event = /^K/i.test(instead[1])
+      ? 'จะถูก K.O.'
+      : 'จะออกจากสนามด้วยเอฟเฟกต์ของคู่แข่ง'
+    return result && `${prefix}ถ้าตัวละครนี้${event} เลือก${result} แทนได้`
+  }
+
+  const conditional =
+    rest.match(/^If (?<when>.+?), (?<then>.+)$/i) ??
+    rest.match(/^(?<then>.+) if (?<when>.+)$/i)
+  if (conditional?.groups) {
+    const when = condition(conditional.groups.when)
+    const result = sentence(conditional.groups.then)
     return when && result && `${prefix}ถ้า${when} → ${result}`
   }
 
@@ -404,6 +593,10 @@ function sentence(text: string): string | null {
   const result = clause(rest)
   return result && prefix + result
 }
+
+/** Puts a space between Thai and Latin words, and removes double spaces. */
+const tidy = (text: string) =>
+  text.replace(/([\u0E00-\u0E7F])(?=[A-Z])/g, '$1 ').replace(/ {2,}/g, ' ')
 
 function splitSentences(body: string): string[] {
   return body
@@ -430,7 +623,7 @@ export function explainEffect(effect: string): EffectBlock[] {
         tags,
         lines: splitSentences(body).map((part) => {
           const thai = sentence(part)
-          return { text: thai ?? part, translated: thai !== null }
+          return { text: thai ? tidy(thai) : part, translated: thai !== null }
         }),
       })
       tags = []

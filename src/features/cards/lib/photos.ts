@@ -41,3 +41,32 @@ export function useSavePhoto(cardId: string) {
     onSuccess: (photo) => queryClient.setQueryData(photoKey(cardId), photo),
   })
 }
+
+/** Saves photos for several cards. Returns the numbers that failed. */
+export function useSavePhotos() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (photos: { cardId: string; file: File }[]) => {
+      const failed: string[] = []
+      for (const { cardId, file } of photos) {
+        try {
+          const photo = await toDataUrl(file)
+          await idbSet('photos', cardId, photo)
+          queryClient.setQueryData(photoKey(cardId), photo)
+        } catch {
+          failed.push(cardId)
+        }
+      }
+      return failed
+    },
+  })
+}
+
+/** Finds a card number in a file name such as "op01-016 nami.jpg". */
+export function cardIdFromFileName(
+  name: string,
+  isCard: (id: string) => boolean
+): string | undefined {
+  const ids = name.toUpperCase().match(/[A-Z]+\d*[-_ ]\d{3}(?!\d)/g) ?? []
+  return ids.map((id) => id.replace(/[_ ]/, '-')).find(isCard)
+}

@@ -15,10 +15,8 @@ pnpm run dev
 
 ## How it works
 
-- Card data comes from [optcgapi.com](https://optcgapi.com) through the
-  `/optcg-api` path, which Vite (`vite.config.ts`) and Netlify (`netlify.toml`)
-  proxy. On another host, add the same proxy or set `VITE_CARD_API_URL`. Each
-  set is cached in the browser for 7 days.
+- Card data comes from [optcgapi.com](https://optcgapi.com). Each set is cached in
+  the browser for 7 days.
 - Notes and decks are in `localStorage`; photos are in IndexedDB. Nothing is
   sent to a server.
 - Thai summaries come from the wording rules in
@@ -26,7 +24,9 @@ pnpm run dev
   English.
 - The banned list is `BAN_LIST` in `src/features/decks/data/rules.ts`. Update it
   when the official list changes.
-- Card pictures are not included. This is an unofficial fan project and is not
+- Card pictures are not included, because no source found gives clear permission to
+  show them. Each card links to the official card list, and users can add their own
+  photos, several at once. This is an unofficial fan project and is not
   affiliated with Bandai or the ONE PIECE rights holders.
 
 ## Template

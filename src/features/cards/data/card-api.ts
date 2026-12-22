@@ -1,12 +1,8 @@
 import { idbGet, idbSet } from '../lib/idb'
 import { type ApiCard, type Card, toCard, uniqueCards } from './card'
 
-/**
- * Card data comes from optcgapi.com, a free community API. The path is proxied
- * by Vite in development and by Netlify in production (see vite.config.ts and
- * netlify.toml), so the browser never makes a cross-origin request.
- */
-const API_URL = import.meta.env.VITE_CARD_API_URL ?? '/optcg-api'
+/** A free community API that allows requests from any site. */
+const API_URL = 'https://optcgapi.com/api'
 
 // The API asks callers to keep traffic low, and card text rarely changes.
 const CACHE_MS = 7 * 24 * 60 * 60 * 1000

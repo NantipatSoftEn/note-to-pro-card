@@ -93,7 +93,8 @@ export function toCard(raw: ApiCard): Card | null {
   const type = CARD_TYPES.find((t) => t === raw.card_type)
   if (!type || !raw.card_set_id) return null
   return {
-    id: raw.card_set_id,
+    // Some promos carry a printing suffix, such as P-029_r1.
+    id: raw.card_set_id.split('_')[0],
     name: cleanName(raw.card_name),
     type,
     colors: CARD_COLORS.filter((color) => raw.card_color?.includes(color)),

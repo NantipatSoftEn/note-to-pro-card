@@ -1,5 +1,5 @@
 import { type ReactNode, useRef, useState } from 'react'
-import { ImagePlus, Trash2 } from 'lucide-react'
+import { ExternalLink, ImagePlus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useCollection } from '@/stores/collection-store'
 import { Badge } from '@/components/ui/badge'
@@ -140,6 +140,16 @@ export function CardSheet({ card, onClose, action }: CardSheetProps) {
               <div className='w-40 shrink-0 space-y-2'>
                 <CardFace card={card} />
                 <PhotoButtons card={card} />
+                {!card.custom && (
+                  <a
+                    className='flex items-center justify-center gap-1 text-xs underline underline-offset-4'
+                    href={`https://en.onepiece-cardgame.com/cardlist/?freewords=${card.id}`}
+                    target='_blank'
+                    rel='noreferrer'
+                  >
+                    ดูรูปที่เว็บทางการ <ExternalLink className='size-3' />
+                  </a>
+                )}
               </div>
               <div className='min-w-0 space-y-3 text-sm'>
                 <div className='flex flex-wrap gap-1'>
