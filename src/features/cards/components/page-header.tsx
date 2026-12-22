@@ -17,7 +17,6 @@ export function PageHeader({ children }: { children?: ReactNode }) {
 export function CardDataStatus({
   isLoading,
   isError,
-  effectsLoading,
   effectsFailed,
   retry,
 }: Omit<ReturnType<typeof useCards>, 'cards' | 'byId'>) {
@@ -36,18 +35,12 @@ export function CardDataStatus({
         <span>
           {isError
             ? 'โหลดข้อมูลการ์ดไม่สำเร็จ โน้ตและเด็คของคุณยังอยู่ครบ'
-            : 'โหลดเอฟเฟกต์ของการ์ดบางส่วนไม่สำเร็จ'}
+            : 'โหลดเอฟเฟกต์ของการ์ดไม่สำเร็จ'}
         </span>
         <Button size='sm' variant='outline' onClick={retry}>
           ลองใหม่
         </Button>
       </div>
-    )
-  if (effectsLoading)
-    return (
-      <p role='status' className='text-sm text-muted-foreground'>
-        กำลังโหลดเอฟเฟกต์ของการ์ด
-      </p>
     )
   return null
 }

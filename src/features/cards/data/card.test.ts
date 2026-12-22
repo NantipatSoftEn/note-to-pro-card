@@ -1,63 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import {
-  type ApiCard,
   type CatalogRow,
   catalogCard,
   emptyFilters,
   filterCards,
   isSpoiler,
   sortCards,
-  toCard,
 } from './card'
 
-const raw: ApiCard = {
-  card_name: 'Monkey.D.Luffy (012) (Parallel)',
-  card_text: "[Rush]  This card has been officially errata'd.",
-  card_set_id: 'ST01-012',
-  card_color: 'Red Green',
-  card_type: 'Character',
-  card_cost: '5',
-  card_power: '6000',
-  counter_amount: 0,
-  life: 'NULL',
-  sub_types: 'Straw Hat Crew / Supernovas',
-  attribute: 'Strike',
+const row: CatalogRow = {
+  id: 'ST01-012',
+  name: 'Monkey.D.Luffy',
+  type: 'Character',
+  colors: ['Red', 'Green'],
+  cost: 5,
+  power: 6000,
+  counter: null,
+  life: null,
+  attribute: '',
+  traits: 'Straw Hat Crew / Supernovas',
   rarity: 'SR',
-  set_id: 'ST-01',
-  set_name: 'Starter Deck 1',
+  set_id: 'ST01',
+  set_name: '',
+  image_url: 'https://example.com/small.webp',
+  image_full_url: 'https://example.com/full.webp',
+  release_date: '2027-01-29',
 }
 
-describe('toCard', () => {
-  it('normalises an API card', () => {
-    expect(toCard(raw)).toMatchObject({
-      id: 'ST01-012',
-      name: 'Monkey.D.Luffy',
-      colors: ['Red', 'Green'],
-      cost: 5,
-      power: 6000,
-      counter: null,
-      life: null,
-      setId: 'ST01',
-      effect: '[Rush]',
-    })
-  })
-
-  it('keeps parentheses that belong to the name', () => {
-    expect(toCard({ ...raw, card_name: 'Mr.0(Crocodile) (001)' })?.name).toBe(
-      'Mr.0(Crocodile)'
-    )
-    expect(toCard({ ...raw, card_name: 'Brook - ST01-011' })?.name).toBe(
-      'Brook'
-    )
-  })
-
-  it('skips types the deck builder does not use', () => {
-    expect(toCard({ ...raw, card_type: 'DON!!' })).toBeNull()
-  })
-})
-
 it('filterCards matches every word and filter', () => {
-  const card = toCard(raw)!
+  const card = catalogCard(row, '[Rush]')
   const match = (change: object) =>
     filterCards([card], { ...emptyFilters, ...change }).length
   expect(match({ query: 'luffy straw' })).toBe(1)
@@ -72,7 +43,7 @@ it('filterCards matches every word and filter', () => {
 })
 
 it('sortCards orders by cost or power without changing the input', () => {
-  const card = toCard(raw)!
+  const card = catalogCard(row, '[Rush]')
   const cards = [
     { ...card, id: 'A-1', cost: 3, power: 1000 },
     { ...card, id: 'A-2', cost: 1, power: 5000 },
@@ -85,37 +56,18 @@ it('sortCards orders by cost or power without changing the input', () => {
   expect(ids('id')).toEqual(['A-1', 'A-2', 'A-3'])
 })
 
-const row: CatalogRow = {
-  id: 'ST01-012',
-  name: 'Monkey.D.Luffy',
-  type: 'Character',
-  colors: ['Red'],
-  cost: 5,
-  power: 6000,
-  counter: null,
-  life: null,
-  attribute: '',
-  traits: 'Straw Hat Crew',
-  rarity: 'SR',
-  set_id: 'ST01',
-  set_name: '',
-  image_url: 'https://example.com/small.webp',
-  image_full_url: 'https://example.com/full.webp',
-  release_date: '2027-01-29',
-}
-
 describe('catalogCard', () => {
-  it('takes effect text and missing fields from the API card', () => {
-    expect(catalogCard(row, toCard(raw)!)).toMatchObject({
-      colors: ['Red'],
+  it('adds the effect text to the row', () => {
+    expect(catalogCard(row, '[Rush]')).toMatchObject({
+      colors: ['Red', 'Green'],
       effect: '[Rush]',
-      attribute: 'Strike',
-      setName: 'Starter Deck 1',
       imageUrl: 'https://example.com/small.webp',
     })
+    // An empty text means that the card has no effect.
+    expect(catalogCard(row, '').effect).toBe('')
   })
 
-  it('marks the effect as unknown without an API card', () => {
+  it('marks the effect as unknown without a text', () => {
     const card = catalogCard(row)
     expect(card.effect).toBeNull()
     expect(

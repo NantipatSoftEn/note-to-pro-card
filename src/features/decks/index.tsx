@@ -68,7 +68,6 @@ export function Decks() {
                     <p className='text-sm text-muted-foreground'>
                       {deckSize(deck)}/{DECK_SIZE} ใบ
                       {!cardData.isLoading &&
-                        !cardData.effectsLoading &&
                         (valid ? ' · พร้อมเล่น' : ' · ยังไม่ครบกติกา')}
                     </p>
                     <p className='line-clamp-3 text-sm'>{deck.note}</p>
