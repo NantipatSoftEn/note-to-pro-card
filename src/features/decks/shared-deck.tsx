@@ -73,7 +73,9 @@ export function SharedDeck() {
                 <CardFace card={leaderCard} />
               </button>
             )}
-            {!cardData.isLoading && <DeckCheck deck={deck} byId={byId} />}
+            {!cardData.isLoading && !cardData.effectsLoading && (
+              <DeckCheck deck={deck} byId={byId} />
+            )}
             <DeckStatsView deck={deck} byId={byId} />
           </div>
         </div>

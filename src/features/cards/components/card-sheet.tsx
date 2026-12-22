@@ -18,7 +18,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
-import { type Card, colorLabel, typeLabel } from '../data/card'
+import { type Card, colorLabel, isSpoiler, typeLabel } from '../data/card'
 import { useCardPhoto, useSavePhoto } from '../lib/photos'
 import { CardFace } from './card-face'
 import { EffectView } from './effect-view'
@@ -138,7 +138,7 @@ export function CardSheet({ card, onClose, action }: CardSheetProps) {
           <div className='space-y-6 px-4 pb-8'>
             <div className='flex gap-4'>
               <div className='w-40 shrink-0 space-y-2'>
-                <CardFace card={card} />
+                <CardFace card={card} fullSize />
                 <PhotoButtons card={card} />
                 {!card.custom && (
                   <a
@@ -159,7 +159,18 @@ export function CardSheet({ card, onClose, action }: CardSheetProps) {
                       {colorLabel[color]}
                     </Badge>
                   ))}
+                  {isSpoiler(card) && <Badge variant='secondary'>สปอยล์</Badge>}
                 </div>
+                {isSpoiler(card) && card.releaseDate && (
+                  <p className='text-xs text-muted-foreground'>
+                    วางขาย{' '}
+                    {new Date(`${card.releaseDate}T00:00`).toLocaleDateString(
+                      'th-TH',
+                      { dateStyle: 'medium' }
+                    )}{' '}
+                    ข้อมูลและรูปอาจเปลี่ยน
+                  </p>
+                )}
                 <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 [&_dt]:text-muted-foreground'>
                   {(
                     [

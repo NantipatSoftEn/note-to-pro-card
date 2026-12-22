@@ -1,6 +1,7 @@
-import { createClient } from '@supabase/supabase-js'
 import { create } from 'zustand'
 import { useCollection } from '@/stores/collection-store'
+import { type CardsClient, readAll, supabase } from '@/lib/supabase'
+import { endSession, useSession } from '@/features/account/session'
 import {
   type Rows,
   collectionToRows,
@@ -8,7 +9,6 @@ import {
   rowsToCollection,
 } from './merge'
 
-const PAGE_SIZE = 1000
 const TABLES = ['notes', 'decks', 'custom_cards'] as const
 const COLUMNS = {
   notes: 'id,text,thai,updated_at,deleted',
@@ -16,42 +16,17 @@ const COLUMNS = {
   custom_cards: 'id,data,updated_at,deleted',
 }
 
-function createCardsClient(url: string, key: string) {
-  return createClient(url, key, { db: { schema: 'cards' } })
-}
-type CardsClient = ReturnType<typeof createCardsClient>
-
-const url = import.meta.env.VITE_SUPABASE_URL
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
-/** Null when the site was built without Supabase settings. */
-const client = url && key ? createCardsClient(url, key) : null
-export const syncAvailable = client !== null
-
 type SyncState = {
-  /** Null when signed out. */
-  email: string | null
   status: 'idle' | 'syncing' | 'synced' | 'error'
 }
 
-export const useSync = create<SyncState>()(() => ({
-  email: null,
-  status: 'idle',
-}))
+export const useSync = create<SyncState>()(() => ({ status: 'idle' }))
 
 async function pull(from: CardsClient): Promise<Rows> {
-  const readTable = async (table: (typeof TABLES)[number]) => {
-    const rows: unknown[] = []
-    for (;;) {
-      const { data, error } = await from
-        .from(table)
-        .select(COLUMNS[table])
-        .order('id')
-        .range(rows.length, rows.length + PAGE_SIZE - 1)
-      if (error) throw error
-      rows.push(...data)
-      if (data.length < PAGE_SIZE) return rows
-    }
-  }
+  const readTable = (table: (typeof TABLES)[number]) =>
+    readAll((first, last) =>
+      from.from(table).select(COLUMNS[table]).order('id').range(first, last)
+    )
   const [notes, decks, custom_cards] = await Promise.all(TABLES.map(readTable))
   return { notes, decks, custom_cards } as Rows
 }
@@ -75,8 +50,9 @@ let again = false
 
 /** Syncs with the server. Resolves to false when it did not work. */
 export function syncNow(): Promise<boolean> {
-  if (!client || !useSync.getState().email) return Promise.resolve(false)
-  const target = client
+  if (!supabase || useSession.getState().status !== 'member')
+    return Promise.resolve(false)
+  const target = supabase
   again = true
   running ??= (async () => {
     useSync.setState({ status: 'syncing' })
@@ -97,35 +73,20 @@ export function syncNow(): Promise<boolean> {
   return running
 }
 
-export async function signIn(email: string, password: string) {
-  if (!client) throw new Error('Sync is not configured')
-  const { error } = await client.auth.signInWithPassword({ email, password })
-  if (error) throw error
-}
-
 /** Signs out on this device. Returns false when unsynced edits would be left. */
 export async function signOut(): Promise<boolean> {
-  if (!client || !(await syncNow())) return false
-  await client.auth.signOut({ scope: 'local' })
+  if (!(await syncNow())) return false
+  await endSession()
   return true
 }
 
-/** Follows the sign-in state and syncs after edits. Returns a stop function. */
-export function startSync(): () => void {
-  if (!client) return () => {}
-  let userId: string | null = null
+/** Syncs a member's data now and after edits. Returns a stop function. */
+export function startSync(userId: string): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined
+  useSync.setState({ status: 'idle' })
+  useCollection.getState().setOwner(userId)
+  void syncNow()
 
-  const { data } = client.auth.onAuthStateChange((_event, session) => {
-    const user = session?.user ?? null
-    if (user?.id === userId) return
-    userId = user?.id ?? null
-    useSync.setState({ email: user?.email ?? null, status: 'idle' })
-    if (!user) return
-    useCollection.getState().setOwner(user.id)
-    // The Supabase client must not be called from inside this callback.
-    setTimeout(() => void syncNow(), 0)
-  })
   const stopWatching = useCollection.subscribe((state, before) => {
     if (
       state.notes === before.notes &&
@@ -143,7 +104,6 @@ export function startSync(): () => void {
   window.addEventListener('online', onReturn)
 
   return () => {
-    data.subscription.unsubscribe()
     stopWatching()
     clearTimeout(timer)
     document.removeEventListener('visibilitychange', onReturn)

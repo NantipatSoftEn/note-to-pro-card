@@ -1,11 +1,24 @@
 import { useMemo } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useCollection } from '@/stores/collection-store'
-import { type Card, uniqueCards } from './card'
-import { fetchCards, fetchSetIds, PROMOS, STARTER_DECKS } from './card-api'
+import { type Card, catalogCard, uniqueCards } from './card'
+import {
+  fetchCards,
+  fetchCatalog,
+  fetchSetIds,
+  PROMOS,
+  STARTER_DECKS,
+} from './card-api'
 
+/** Cards from the catalog table. Effect text follows from the card API. */
 export function useCards() {
   const customCards = useCollection((state) => state.customCards)
+  const catalog = useQuery({
+    queryKey: ['card-catalog'],
+    queryFn: fetchCatalog,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  })
   const sets = useQuery({
     queryKey: ['card-set-ids'],
     queryFn: fetchSetIds,
@@ -32,11 +45,20 @@ export function useCards() {
   })
 
   const { lists } = results
-  const cards = useMemo(
-    // The user's own cards come first so they win over the API's version.
-    () => uniqueCards([...customCards, ...lists.flatMap((list) => list ?? [])]),
-    [customCards, lists]
-  )
+  const rows = catalog.data
+  const cards = useMemo(() => {
+    const apiCards = new Map(
+      uniqueCards(lists.flatMap((list) => list ?? [])).map((card) => [
+        card.id,
+        card,
+      ])
+    )
+    // The user's own cards come first so they win over the catalog's version.
+    return uniqueCards([
+      ...customCards,
+      ...(rows ?? []).map((row) => catalogCard(row, apiCards.get(row.id))),
+    ])
+  }, [customCards, rows, lists])
   const byId = useMemo(
     () => new Map<string, Card>(cards.map((card) => [card.id, card])),
     [cards]
@@ -45,9 +67,12 @@ export function useCards() {
   return {
     cards,
     byId,
-    isLoading: sets.isPending || results.loading > 0,
-    isError: sets.isError || results.failed > 0,
+    isLoading: catalog.isPending,
+    isError: catalog.isError,
+    effectsLoading: sets.isPending || results.loading > 0,
+    effectsFailed: sets.isError || results.failed > 0,
     retry: () => {
+      if (catalog.isError) void catalog.refetch()
       if (sets.isError) void sets.refetch()
       results.retry()
     },

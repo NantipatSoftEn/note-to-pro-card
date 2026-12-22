@@ -1,6 +1,7 @@
 import { type ReactNode, useDeferredValue, useMemo, useState } from 'react'
 import { Info, NotebookPen } from 'lucide-react'
 import { useCollection } from '@/stores/collection-store'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -20,6 +21,7 @@ import {
   colorLabel,
   emptyFilters,
   filterCards,
+  isSpoiler,
   sortCards,
   typeLabel,
 } from '../data/card'
@@ -175,6 +177,11 @@ export function CardBrowser({
               onClick={() => (onPick ?? onOpen)(card)}
             >
               <CardFace card={card} />
+              {isSpoiler(card) && (
+                <Badge className='absolute start-1 top-1 ring-2 ring-background'>
+                  สปอยล์
+                </Badge>
+              )}
               <CountBadge count={countOf?.(card) ?? 0} />
             </button>
             <div className='flex items-center justify-between gap-2 text-xs text-muted-foreground'>

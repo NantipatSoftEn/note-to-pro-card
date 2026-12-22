@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   type ApiCard,
+  type CatalogRow,
+  catalogCard,
   emptyFilters,
   filterCards,
+  isSpoiler,
   sortCards,
   toCard,
 } from './card'
@@ -78,4 +81,50 @@ it('sortCards orders by cost or power without changing the input', () => {
   expect(ids('cost')).toEqual(['A-2', 'A-1', 'A-3'])
   expect(ids('power')).toEqual(['A-2', 'A-1', 'A-3'])
   expect(ids('id')).toEqual(['A-1', 'A-2', 'A-3'])
+})
+
+const row: CatalogRow = {
+  id: 'ST01-012',
+  name: 'Monkey.D.Luffy',
+  type: 'Character',
+  colors: ['Red'],
+  cost: 5,
+  power: 6000,
+  counter: null,
+  life: null,
+  attribute: '',
+  traits: 'Straw Hat Crew',
+  rarity: 'SR',
+  set_id: 'ST01',
+  set_name: '',
+  image_url: 'https://example.com/small.webp',
+  image_full_url: 'https://example.com/full.webp',
+  release_date: '2027-01-29',
+}
+
+describe('catalogCard', () => {
+  it('takes effect text and missing fields from the API card', () => {
+    expect(catalogCard(row, toCard(raw)!)).toMatchObject({
+      colors: ['Red'],
+      effect: '[Rush]',
+      attribute: 'Strike',
+      setName: 'Starter Deck 1',
+      imageUrl: 'https://example.com/small.webp',
+    })
+  })
+
+  it('marks the effect as unknown without an API card', () => {
+    const card = catalogCard(row)
+    expect(card.effect).toBeNull()
+    expect(
+      filterCards([card], { ...emptyFilters, query: 'null' })
+    ).toHaveLength(0)
+  })
+})
+
+it('isSpoiler is true until the release date', () => {
+  const card = catalogCard(row)
+  expect(isSpoiler(card, new Date(2027, 0, 28, 23, 59))).toBe(true)
+  expect(isSpoiler(card, new Date(2027, 0, 29))).toBe(false)
+  expect(isSpoiler(catalogCard({ ...row, release_date: null }))).toBe(false)
 })

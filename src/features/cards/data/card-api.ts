@@ -1,5 +1,12 @@
+import { readAll, supabase } from '@/lib/supabase'
 import { idbGet, idbSet } from '../lib/idb'
-import { type ApiCard, type Card, toCard, uniqueCards } from './card'
+import {
+  type ApiCard,
+  type Card,
+  type CatalogRow,
+  toCard,
+  uniqueCards,
+} from './card'
 
 /** A free community API that allows requests from any site. */
 const API_URL = 'https://optcgapi.com/api'
@@ -45,6 +52,29 @@ export async function fetchCards(source: string): Promise<Card[]> {
   } catch (error) {
     // Old card data is still useful when the API is down.
     if (cached) return cached.cards
+    throw error
+  }
+}
+
+const CATALOG_COLUMNS =
+  'id,name,type,colors,cost,power,counter,life,attribute,traits,rarity,set_id,set_name,image_url,image_full_url,release_date'
+const CATALOG_KEY = 'catalog'
+
+/** Every card in the catalog table, or the last copy when it can't be read. */
+export async function fetchCatalog(): Promise<CatalogRow[]> {
+  const client = supabase
+  if (!client) throw new Error('Supabase is not configured')
+  try {
+    const rows = await readAll<CatalogRow>((from, to) =>
+      client.from('catalog').select(CATALOG_COLUMNS).order('id').range(from, to)
+    )
+    await idbSet('card-sets', CATALOG_KEY, rows).catch(() => undefined)
+    return rows
+  } catch (error) {
+    const saved = await idbGet<CatalogRow[]>('card-sets', CATALOG_KEY).catch(
+      () => undefined
+    )
+    if (saved) return saved
     throw error
   }
 }

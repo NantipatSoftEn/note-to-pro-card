@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { type Card, colorHex, typeLabel } from '../data/card'
 import { useCardPhoto } from '../lib/photos'
@@ -12,15 +13,19 @@ function colorBand(card: Card): string {
   return `linear-gradient(90deg, ${stops.join(', ')})`
 }
 
-/** The user's own photo of the card, or an index card with its numbers. */
+/** The user's own photo, the catalog picture, or an index card with numbers. */
 export function CardFace({
   card,
   className,
+  fullSize = false,
 }: {
   card: Card
   className?: string
+  fullSize?: boolean
 }) {
   const photo = useCardPhoto(card.id)
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
+  const catalogUrl = (fullSize && card.imageFullUrl) || card.imageUrl
   const frame = cn(
     'aspect-[63/88] w-full overflow-hidden rounded-lg border bg-card',
     className
@@ -32,6 +37,19 @@ export function CardFace({
         src={photo}
         alt={`รูปการ์ด ${card.name}`}
         className={cn(frame, 'object-cover')}
+      />
+    )
+  }
+
+  // Wait until it is known that there is no photo (null, not undefined).
+  if (photo === null && catalogUrl && catalogUrl !== brokenUrl) {
+    return (
+      <img
+        src={catalogUrl}
+        alt={`รูปการ์ด ${card.name}`}
+        loading='lazy'
+        className={cn(frame, 'object-cover')}
+        onError={() => setBrokenUrl(catalogUrl)}
       />
     )
   }

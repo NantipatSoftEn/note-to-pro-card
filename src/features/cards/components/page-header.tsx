@@ -17,25 +17,37 @@ export function PageHeader({ children }: { children?: ReactNode }) {
 export function CardDataStatus({
   isLoading,
   isError,
+  effectsLoading,
+  effectsFailed,
   retry,
-}: Pick<ReturnType<typeof useCards>, 'isLoading' | 'isError' | 'retry'>) {
+}: Omit<ReturnType<typeof useCards>, 'cards' | 'byId'>) {
   if (isLoading)
     return (
       <p role='status' className='text-sm text-muted-foreground'>
-        กำลังโหลดข้อมูลการ์ด ครั้งแรกอาจใช้เวลาสักครู่
+        กำลังโหลดข้อมูลการ์ด
       </p>
     )
-  if (isError)
+  if (isError || effectsFailed)
     return (
       <div
         role='alert'
         className='flex flex-wrap items-center gap-3 rounded-md border p-3 text-sm'
       >
-        <span>โหลดข้อมูลการ์ดบางส่วนไม่สำเร็จ โน้ตและเด็คของคุณยังอยู่ครบ</span>
+        <span>
+          {isError
+            ? 'โหลดข้อมูลการ์ดไม่สำเร็จ โน้ตและเด็คของคุณยังอยู่ครบ'
+            : 'โหลดเอฟเฟกต์ของการ์ดบางส่วนไม่สำเร็จ'}
+        </span>
         <Button size='sm' variant='outline' onClick={retry}>
           ลองใหม่
         </Button>
       </div>
+    )
+  if (effectsLoading)
+    return (
+      <p role='status' className='text-sm text-muted-foreground'>
+        กำลังโหลดเอฟเฟกต์ของการ์ด
+      </p>
     )
   return null
 }
