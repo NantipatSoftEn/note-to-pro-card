@@ -60,6 +60,71 @@
   --chart-5: oklch(0.645 0.246 16.439);
 }
 
+/* The deck builder, and the menus it opens outside of its page. */
+.deck-theme {
+  --background: #eef4fa;
+  --foreground: #0a1a2e;
+  --card: #fff;
+  --card-foreground: #0a1a2e;
+  --popover: #fff;
+  --popover-foreground: #0a1a2e;
+  --primary: #1e68b8;
+  --primary-foreground: #fff;
+  --secondary: #dfe8f3;
+  --secondary-foreground: #0a1a2e;
+  --muted: #e7eef6;
+  --muted-foreground: #3f556e;
+  --accent: #e7eef6;
+  --accent-foreground: #0a1a2e;
+  --destructive: #b3261e;
+  --border: #0b224024;
+  --input: #74849b;
+  --ring: #1e68b8;
+  --deck-success: #016a2f;
+  --deck-action: #0a1a2e;
+  --deck-action-foreground: #fff4e2;
+  --deck-action-lip: #1b3558;
+  --deck-secondary-lip: #b3c3d7;
+  --deck-glow: #cfe3f766;
+
+  font-family: 'Mona Sans', 'Noto Sans Thai', sans-serif;
+}
+
+.dark .deck-theme,
+.dark.deck-theme {
+  --background: #0a1524;
+  --foreground: #e8f0fa;
+  --card: #101e31;
+  --card-foreground: #e8f0fa;
+  --popover: #15263c;
+  --popover-foreground: #e8f0fa;
+  --primary: #74b0f0;
+  --primary-foreground: #07131f;
+  --secondary: #24374f;
+  --secondary-foreground: #e8f0fa;
+  --muted: #1b2c43;
+  --muted-foreground: #a6b8cd;
+  --accent: #1f334d;
+  --accent-foreground: #e8f0fa;
+  --destructive: #ff9a91;
+  --border: #ffffff24;
+  --input: #6d829c;
+  --ring: #74b0f0;
+  --deck-success: #6fd694;
+  --deck-action: #e8f0fa;
+  --deck-action-foreground: #0a1a2e;
+  --deck-action-lip: #8fa6c0;
+  --deck-secondary-lip: #0c1727;
+  --deck-glow: #1d3a5c66;
+}
+
+.deck-page {
+  background:
+    radial-gradient(900px 520px at 100% -5%, var(--deck-glow), transparent 60%),
+    radial-gradient(800px 600px at -5% 100%, var(--deck-glow), transparent 60%),
+    var(--background);
+}
+
 @theme inline {
   --font-inter: 'Inter', 'Noto Sans Thai', sans-serif;
   --font-manrope: 'Manrope', 'Noto Sans Thai', sans-serif;
