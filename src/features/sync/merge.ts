@@ -4,6 +4,7 @@ import {
   type Deletions,
 } from '@/stores/collection-store'
 import { type Card } from '@/features/cards/data/card'
+import { type Combo } from '@/features/decks/data/combos'
 
 type RowBase = { id: string; updated_at: string; deleted: boolean }
 type NoteRow = RowBase & { text: string; thai: string }
@@ -12,6 +13,8 @@ type DeckRow = RowBase & {
   leader_id: string | null
   cards: Record<string, number>
   note: string
+  /** Null when this device stored the deck before there were combo boards. */
+  combos: Combo[] | null
 }
 type CustomCardRow = RowBase & { data: Card | Record<string, never> }
 
@@ -65,6 +68,7 @@ export function collectionToRows(data: SyncedData): Rows {
         leader_id: deck?.leaderId ?? null,
         cards: deck?.cards ?? {},
         note: deck?.note ?? '',
+        combos: deck ? (deck.combos ?? null) : [],
       })
     ),
     custom_cards: toRows(
@@ -100,6 +104,7 @@ export function rowsToCollection(rows: Rows): SyncedData {
         leaderId: row.leader_id,
         cards: row.cards,
         note: row.note,
+        combos: row.combos ?? [],
         updatedAt: timeOf(row),
       })),
     customCards: rows.custom_cards
@@ -137,9 +142,23 @@ function mergeTable<R extends RowBase>(local: R[], remote: R[]) {
   }
 }
 
+/** Takes the server's boards for decks from before this device knew of them. */
+function fillCombos(local: DeckRow[], remote: DeckRow[]) {
+  const remoteById = new Map(remote.map((row) => [row.id, row]))
+  let filled = false
+  const rows = local.map((row) => {
+    if (row.combos) return row
+    const combos = remoteById.get(row.id)?.combos ?? []
+    filled ||= combos.length > 0
+    return { ...row, combos }
+  })
+  return { rows, filled }
+}
+
 export function mergeRows(local: Rows, remote: Rows) {
+  const { rows, filled } = fillCombos(local.decks, remote.decks)
   const notes = mergeTable(local.notes, remote.notes)
-  const decks = mergeTable(local.decks, remote.decks)
+  const decks = mergeTable(rows, remote.decks)
   const cards = mergeTable(local.custom_cards, remote.custom_cards)
   return {
     merged: {
@@ -153,6 +172,6 @@ export function mergeRows(local: Rows, remote: Rows) {
       custom_cards: cards.push,
     } satisfies Rows,
     /** Whether the server had anything new for this device. */
-    pulled: notes.pulled || decks.pulled || cards.pulled,
+    pulled: notes.pulled || decks.pulled || cards.pulled || filled,
   }
 }

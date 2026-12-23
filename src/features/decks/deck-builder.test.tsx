@@ -6,6 +6,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
+import '@/styles/index.css'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
@@ -140,4 +141,51 @@ it('saves a copy as a new deck and leaves the old one as it was', async () => {
   await expect.poll(copy).toBeDefined()
   expect(copy()?.cards).toEqual({ 'XX01-003': 1 })
   expect(stored()?.cards).toEqual({})
+})
+
+it('builds a combo and saves it with the deck', async () => {
+  const { stored } = await open({
+    name: 'Navy',
+    leaderId: 'XX01-001',
+    cards: { 'XX01-002': 4, 'XX01-003': 2 },
+  })
+  await userEvent.click(button(/^คอมโบ/))
+  await userEvent.click(button('คอมโบใหม่'))
+
+  const board = page.getByRole('application')
+  const place = (name: string) => button(`วาง ${name} บนบอร์ด`).first()
+  await userEvent.dragAndDrop(place('Koby'), board, {
+    targetPosition: { x: 120, y: 120 },
+  })
+  await expect
+    .element(page.getByRole('group', { name: 'Koby การ์ดรอง' }))
+    .toBeVisible()
+  await userEvent.click(place('Garp'))
+  await userEvent.click(button('คีย์การ์ด Garp'))
+  await expect
+    .element(page.getByRole('group', { name: 'Garp คีย์การ์ด' }))
+    .toBeVisible()
+
+  // An arrow drawn from one card and dropped anywhere on the other.
+  await userEvent.dragAndDrop(
+    page.getByLabelText('โยงเส้นจาก Koby'),
+    page.getByRole('group', { name: 'Garp คีย์การ์ด' })
+  )
+  await userEvent.fill(page.getByLabelText('ข้อความบนเส้น'), 'จั่ว 1')
+  await userEvent.click(button('แปะโน้ต'))
+  await userEvent.fill(page.getByLabelText('โน้ตบนบอร์ด'), 'เล่นเทิร์น 5')
+  expect(stored()?.combos).toBeUndefined()
+
+  await userEvent.click(button('อัปเดตเด็ค'))
+  const combo = stored()!.combos![0]
+  const [koby, garp] = combo.cards
+  expect(combo.cards.map(({ cardId, key }) => [cardId, key])).toEqual([
+    ['XX01-002', false],
+    ['XX01-003', true],
+  ])
+  expect(combo.links).toEqual([
+    { id: expect.any(String), from: koby.id, to: garp.id, text: 'จั่ว 1' },
+  ])
+  expect(combo.notes[0].text).toBe('เล่นเทิร์น 5')
+  await expect.element(button('อัปเดตเด็ค')).toBeDisabled()
 })

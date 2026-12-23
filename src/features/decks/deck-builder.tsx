@@ -5,7 +5,16 @@ import {
   useBlocker,
   useNavigate,
 } from '@tanstack/react-router'
-import { ChevronLeft, Minus, Plus, Share2, ShipWheel } from 'lucide-react'
+import { ReactFlowProvider } from '@xyflow/react'
+import {
+  ChevronLeft,
+  Layers,
+  Minus,
+  Plus,
+  Share2,
+  ShipWheel,
+  Workflow,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { type Deck, useCollection } from '@/stores/collection-store'
 import { Button } from '@/components/ui/button'
@@ -22,10 +31,14 @@ import {
 import { type Card } from '@/features/cards/data/card'
 import { useCards } from '@/features/cards/data/use-cards'
 import { CardPool } from './components/card-pool'
+import { ComboPanel } from './components/combo-panel'
+import { ComboTray } from './components/combo-tray'
 import { DeckOverview, type Highlight } from './components/deck-overview'
 import { DeckPiles } from './components/deck-piles'
 import { DeckToolbar } from './components/deck-toolbar'
+import { pill } from './components/pill'
 import { ShareDeck } from './components/share-deck'
+import { type Combo } from './data/combos'
 import {
   deckRows,
   deckSize,
@@ -34,6 +47,7 @@ import {
   maxCopies,
   sameDeck,
 } from './data/rules'
+import { useComboEditor } from './lib/use-combo-editor'
 
 const route = getRouteApi('/_authenticated/decks/$deckId')
 
@@ -99,8 +113,17 @@ export function DeckBuilder() {
   return <DeckEditor key={deck.id} saved={deck} />
 }
 
-/** Edits a copy of the deck. The saved deck changes only on a save. */
 export function DeckEditor({ saved }: { saved: Deck }) {
+  return (
+    // Around both panels, because the left one also places cards on the board.
+    <ReactFlowProvider>
+      <Editor saved={saved} />
+    </ReactFlowProvider>
+  )
+}
+
+/** Edits a copy of the deck. The saved deck changes only on a save. */
+function Editor({ saved }: { saved: Deck }) {
   const updateDeck = useCollection((state) => state.updateDeck)
   const createDeck = useCollection((state) => state.createDeck)
   const deleteDeck = useCollection((state) => state.deleteDeck)
@@ -112,6 +135,9 @@ export function DeckEditor({ saved }: { saved: Deck }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [showStats, setShowStats] = useState(true)
   const [highlight, setHighlight] = useState<Highlight | null>(null)
+  const [panel, setPanel] = useState('cards')
+  const [view, setView] = useState<'cards' | 'combos'>('cards')
+  const [comboId, setComboId] = useState<string | null>(null)
 
   const deck = useMemo(() => ({ ...saved, ...changes }), [saved, changes])
   const dirty = !sameDeck(deck, saved)
@@ -123,6 +149,18 @@ export function DeckEditor({ saved }: { saved: Deck }) {
       if (copies <= 0) delete next[id]
       return { ...current, cards: next }
     })
+
+  const changeCombos = (part: (combos: Combo[]) => Combo[]) =>
+    setChanges((current) => ({
+      ...current,
+      combos: part(current.combos ?? saved.combos ?? []),
+    }))
+  const comboEditor = useComboEditor(
+    deck.combos ?? [],
+    comboId,
+    setComboId,
+    changeCombos
+  )
 
   // Leaving on purpose, after a save or a delete, needs no question.
   const leaving = useRef(false)
@@ -164,6 +202,7 @@ export function DeckEditor({ saved }: { saved: Deck }) {
     leaderId: deck.leaderId,
     cards: deck.cards,
     note: deck.note,
+    combos: deck.combos,
   })
 
   const save = () => {
@@ -209,7 +248,11 @@ export function DeckEditor({ saved }: { saved: Deck }) {
         <h1 className='sr-only'>จัดเด็ค {saved.name}</h1>
         <div className='@container/builder mx-auto max-w-[1500px] space-y-3'>
           <CardDataStatus {...cardData} />
-          <Tabs defaultValue='cards' className='gap-4 @4xl/builder:flex-row'>
+          <Tabs
+            value={panel}
+            onValueChange={setPanel}
+            className='gap-4 @4xl/builder:flex-row'
+          >
             <TabsList className='h-11 w-full rounded-full border bg-card p-1 @4xl/builder:hidden'>
               {[
                 ['cards', 'การ์ด'],
@@ -230,16 +273,42 @@ export function DeckEditor({ saved }: { saved: Deck }) {
               value='cards'
               className='@container relative @max-4xl/builder:data-[state=inactive]:hidden @4xl/builder:min-h-[min(82vh,960px)] @4xl/builder:w-[34%] @4xl/builder:flex-none'
             >
-              <CardPool
-                // Start with fresh filters when switching between leaders and cards.
-                key={deck.leaderId ? 'cards' : 'leaders'}
-                cards={choices}
-                leaderId={deck.leaderId}
-                leader={leader}
-                countOf={(card) => deck.cards[card.id] ?? 0}
-                onPick={pick}
-                onOpen={setSelected}
-              />
+              {view === 'combos' ? (
+                <div className='flex flex-col rounded-2xl border bg-card @4xl/builder:absolute @4xl/builder:inset-0'>
+                  <p className='border-b p-3 text-sm font-semibold'>
+                    การ์ดในเด็คนี้
+                    <span className='block text-xs font-normal text-muted-foreground'>
+                      ลากไปวางบนบอร์ด หรือกดเพื่อวาง
+                    </span>
+                  </p>
+                  <div className='min-h-0 flex-1 overflow-y-auto'>
+                    <ComboTray
+                      leader={leader}
+                      rows={rows}
+                      onPlace={(cardId) => {
+                        if (!comboEditor.combo) {
+                          toast.info('กด "คอมโบใหม่" เพื่อสร้างบอร์ดก่อน')
+                          return
+                        }
+                        comboEditor.placeCard(cardId)
+                        setPanel('deck')
+                      }}
+                      className='grid grid-cols-3 gap-2 p-3 @sm:grid-cols-4'
+                    />
+                  </div>
+                </div>
+              ) : (
+                <CardPool
+                  // Start with fresh filters when switching between leaders and cards.
+                  key={deck.leaderId ? 'cards' : 'leaders'}
+                  cards={choices}
+                  leaderId={deck.leaderId}
+                  leader={leader}
+                  countOf={(card) => deck.cards[card.id] ?? 0}
+                  onPick={pick}
+                  onOpen={setSelected}
+                />
+              )}
             </TabsContent>
             <TabsContent
               forceMount
@@ -261,9 +330,11 @@ export function DeckEditor({ saved }: { saved: Deck }) {
                   dirty={dirty}
                   byId={byId}
                   isLoading={cardData.isLoading}
-                  showStats={showStats}
+                  showStats={showStats && view === 'cards'}
                   onShowStats={(show) => {
                     setShowStats(show)
+                    // The numbers are above the cards, not above a board.
+                    setView('cards')
                     // Without the numbers there is no way to undo a highlight.
                     setHighlight(null)
                   }}
@@ -273,52 +344,92 @@ export function DeckEditor({ saved }: { saved: Deck }) {
                   onSaveAsNew={saveAsNew}
                   onDelete={() => setConfirmDelete(true)}
                 />
-                {showStats && (
-                  <DeckOverview
-                    rows={knownRows}
-                    averageCost={deckStats(deck, byId).averageCost}
-                    active={highlight}
-                    onSelect={setHighlight}
-                  />
-                )}
-                <div className='flex-1 p-3 pe-6 pb-6'>
-                  <DeckPiles
-                    rows={rows}
+                <div
+                  role='group'
+                  aria-label='มุมมองของเด็ค'
+                  className='flex gap-2 border-b p-3'
+                >
+                  <button
+                    type='button'
+                    aria-pressed={view === 'cards'}
+                    className={pill(view === 'cards')}
+                    onClick={() => setView('cards')}
+                  >
+                    <Layers /> การ์ดในเด็ค
+                  </button>
+                  <button
+                    type='button'
+                    aria-pressed={view === 'combos'}
+                    className={pill(view === 'combos')}
+                    onClick={() => setView('combos')}
+                  >
+                    <Workflow /> คอมโบ
+                    {deck.combos?.length ? ` · ${deck.combos.length}` : ''}
+                  </button>
+                </div>
+                {view === 'combos' ? (
+                  <ComboPanel
+                    deck={deck}
+                    editor={comboEditor}
+                    byId={byId}
                     leader={leader}
-                    leaderId={deck.leaderId}
-                    highlight={highlight}
+                    rows={rows}
+                    onOpenId={setComboId}
+                    onChange={changeCombos}
                     onOpen={setSelected}
-                    onCopies={setCopies}
-                    onRemoveLeader={() => change({ leaderId: null })}
-                  >
-                    {rows.length > 0 && (
-                      <ShareDeck deck={deck} byId={byId}>
-                        <button
-                          type='button'
-                          className='flex aspect-[5/7] w-full flex-col items-center justify-center gap-2 rounded-md border border-primary bg-primary/10 text-xs font-semibold text-primary transition-colors outline-none hover:bg-primary/20 focus-visible:ring-2 focus-visible:ring-ring'
-                        >
-                          <Share2 className='size-5' /> แชร์
-                        </button>
-                      </ShareDeck>
-                    )}
-                  </DeckPiles>
-                </div>
-                <div className='space-y-2 border-t p-3'>
-                  <Label
-                    htmlFor='deck-note'
-                    className='text-[13px] font-bold text-muted-foreground'
-                  >
-                    โน้ตเด็ค
-                  </Label>
-                  <Textarea
-                    id='deck-note'
-                    rows={3}
-                    className='bg-background'
-                    placeholder='แผนการเล่น มัลลิแกน หรือแมตช์อัป'
-                    value={deck.note}
-                    onChange={(event) => change({ note: event.target.value })}
                   />
-                </div>
+                ) : (
+                  <>
+                    {showStats && (
+                      <DeckOverview
+                        rows={knownRows}
+                        averageCost={deckStats(deck, byId).averageCost}
+                        active={highlight}
+                        onSelect={setHighlight}
+                      />
+                    )}
+                    <div className='flex-1 p-3 pe-6 pb-6'>
+                      <DeckPiles
+                        rows={rows}
+                        leader={leader}
+                        leaderId={deck.leaderId}
+                        highlight={highlight}
+                        onOpen={setSelected}
+                        onCopies={setCopies}
+                        onRemoveLeader={() => change({ leaderId: null })}
+                      >
+                        {rows.length > 0 && (
+                          <ShareDeck deck={deck} byId={byId}>
+                            <button
+                              type='button'
+                              className='flex aspect-[5/7] w-full flex-col items-center justify-center gap-2 rounded-md border border-primary bg-primary/10 text-xs font-semibold text-primary transition-colors outline-none hover:bg-primary/20 focus-visible:ring-2 focus-visible:ring-ring'
+                            >
+                              <Share2 className='size-5' /> แชร์
+                            </button>
+                          </ShareDeck>
+                        )}
+                      </DeckPiles>
+                    </div>
+                    <div className='space-y-2 border-t p-3'>
+                      <Label
+                        htmlFor='deck-note'
+                        className='text-[13px] font-bold text-muted-foreground'
+                      >
+                        โน้ตเด็ค
+                      </Label>
+                      <Textarea
+                        id='deck-note'
+                        rows={3}
+                        className='bg-background'
+                        placeholder='แผนการเล่น มัลลิแกน หรือแมตช์อัป'
+                        value={deck.note}
+                        onChange={(event) =>
+                          change({ note: event.target.value })
+                        }
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             </TabsContent>
           </Tabs>
