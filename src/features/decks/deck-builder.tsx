@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Main } from '@/components/layout/main'
 import { CardBrowser } from '@/features/cards/components/card-browser'
 import { CardFace } from '@/features/cards/components/card-face'
+import { CardHover } from '@/features/cards/components/card-hover'
 import { CardSheet } from '@/features/cards/components/card-sheet'
 import {
   CardDataStatus,
@@ -93,14 +94,16 @@ function DeckPanel({
     <div className='space-y-6'>
       <div className='flex items-center gap-4'>
         {leader ? (
-          <button
-            type='button'
-            className='w-24 shrink-0'
-            aria-label={`เปิดลีดเดอร์ ${leader.name}`}
-            onClick={() => onOpen(leader)}
-          >
-            <CardFace card={leader} />
-          </button>
+          <CardHover card={leader}>
+            <button
+              type='button'
+              className='w-24 shrink-0'
+              aria-label={`เปิดลีดเดอร์ ${leader.name}`}
+              onClick={() => onOpen(leader)}
+            >
+              <CardFace card={leader} />
+            </button>
+          </CardHover>
         ) : (
           <div className='flex aspect-[63/88] w-24 shrink-0 items-center justify-center rounded-lg border border-dashed text-center text-xs text-muted-foreground'>
             {deck.leaderId ?? 'เลือกลีดเดอร์'}
@@ -160,20 +163,22 @@ function DeckPanel({
                     <span className='w-6 shrink-0 text-center font-semibold tabular-nums'>
                       {card?.cost ?? '–'}
                     </span>
-                    <button
-                      type='button'
-                      className='min-w-0 flex-1 text-start'
-                      disabled={!card}
-                      onClick={() => card && onOpen(card)}
-                    >
-                      <span className='block truncate text-sm font-medium'>
-                        {card?.name ?? id}
-                      </span>
-                      <span className='block text-xs text-muted-foreground'>
-                        {id}
-                        {card && ` · ${typeLabel[card.type]}`}
-                      </span>
-                    </button>
+                    <CardHover card={card}>
+                      <button
+                        type='button'
+                        className='min-w-0 flex-1 text-start'
+                        disabled={!card}
+                        onClick={() => card && onOpen(card)}
+                      >
+                        <span className='block truncate text-sm font-medium'>
+                          {card?.name ?? id}
+                        </span>
+                        <span className='block text-xs text-muted-foreground'>
+                          {id}
+                          {card && ` · ${typeLabel[card.type]}`}
+                        </span>
+                      </button>
+                    </CardHover>
                     <Copies deck={deck} id={id} card={card} />
                   </li>
                 ))}

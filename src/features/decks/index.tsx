@@ -4,6 +4,7 @@ import { useCollection } from '@/stores/collection-store'
 import { Button } from '@/components/ui/button'
 import { Main } from '@/components/layout/main'
 import { CardFace } from '@/features/cards/components/card-face'
+import { CardHover } from '@/features/cards/components/card-hover'
 import {
   CardDataStatus,
   PageHeader,
@@ -57,7 +58,11 @@ export function Decks() {
                   className='flex h-full gap-4 rounded-lg border p-3 hover:bg-accent/50'
                 >
                   {leader ? (
-                    <CardFace card={leader} className='w-24 shrink-0' />
+                    <CardHover card={leader}>
+                      <div className='w-24 shrink-0'>
+                        <CardFace card={leader} />
+                      </div>
+                    </CardHover>
                   ) : (
                     <div className='flex aspect-[63/88] w-24 shrink-0 items-center justify-center rounded-lg border border-dashed text-center text-xs text-muted-foreground'>
                       ยังไม่มีลีดเดอร์

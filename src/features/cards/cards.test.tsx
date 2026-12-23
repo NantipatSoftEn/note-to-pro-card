@@ -95,3 +95,19 @@ it('has a Thai text for every effect that ships with the site', async () => {
   expect(Object.keys(effects).length).toBeGreaterThan(2900)
   expect(untranslated).toEqual([])
 })
+
+it('shows a Thai version of a card under the mouse', async () => {
+  vi.mocked(fetchCatalog).mockResolvedValue([karoo])
+  const { getByRole } = await render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Cards />
+    </QueryClientProvider>
+  )
+  const card = getByRole('button', { name: /Karoo/ }).first()
+  await userEvent.hover(card)
+  const popup = () => document.querySelector('[data-slot=hover-card-content]')
+  await expect.poll(() => popup()?.textContent).toContain('จั่ว 1 ใบ')
+  expect(popup()?.textContent).toContain('เทิร์นละครั้ง')
+  await userEvent.hover(getByRole('heading', { name: 'คลังการ์ด' }))
+  await expect.poll(popup).toBeNull()
+})

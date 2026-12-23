@@ -1,11 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { explainEffect } from './effect-thai'
+import { explainEffect, tagKind } from './effect-thai'
 
 const flat = (effect: string) =>
   explainEffect(effect).map(
     ({ tags, lines }) =>
       `[${tags.join('|')}] ${lines.map((l) => (l.translated ? '' : '?') + l.text).join(' / ')}`
   )
+
+it('tells the kinds of tags apart', () => {
+  const kinds = (effect: string) =>
+    explainEffect(effect).flatMap(({ tags }) => tags.map(tagKind))
+  expect(kinds('[On Play] [Once Per Turn] Draw 1 card.')).toEqual([
+    'timing',
+    'timing',
+  ])
+  expect(kinds('[Blocker]\n[Rush: Character]')).toEqual(['keyword', 'keyword'])
+  expect(kinds('[DON!! x2] [When Attacking] Draw 1 card.')).toEqual([
+    'don',
+    'timing',
+  ])
+  expect(kinds('[Counter] Draw 1 card.\n[Trigger] Draw 1 card.')).toEqual([
+    'counter',
+    'trigger',
+  ])
+})
 
 describe('explainEffect', () => {
   it('explains a search effect with its timing', () => {
@@ -24,7 +42,7 @@ describe('explainEffect', () => {
         '[Blocker] (After your opponent declares an attack, you may rest this card to make it the new target of the attack.)[On Play] Draw 1 card.\n[Trigger] Play this card.'
       )
     ).toEqual([
-      '[] บล็อกเกอร์: นอนการ์ดนี้เพื่อรับการโจมตีแทนได้',
+      '[บล็อกเกอร์] นอนการ์ดนี้เพื่อรับการโจมตีแทนได้',
       '[เมื่อลงสนาม] จั่ว 1 ใบ',
       '[ทริกเกอร์จากไลฟ์] ลงการ์ดใบนี้ได้เลย',
     ])
