@@ -28,6 +28,7 @@ import {
 import { useMissingCards } from '../data/missing'
 import { thaiName } from '../data/thai'
 import { CardFace } from './card-face'
+import { CardHover } from './card-hover'
 import { CardOverview } from './card-overview'
 import { CountBadge } from './count-badge'
 import { TraitFilter } from './trait-filter'
@@ -206,20 +207,22 @@ export function CardBrowser({
       <ul className='grid grid-cols-2 gap-x-3 gap-y-5 @md:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-5 @6xl:grid-cols-6'>
         {found.slice(0, limit).map((card) => (
           <li key={card.id} className='min-w-0 space-y-1.5'>
-            <button
-              type='button'
-              className='relative block w-full rounded-lg outline-offset-2 transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-ring'
-              aria-label={`${card.name} ${card.id}`}
-              onClick={() => (onPick ?? onOpen)(card)}
-            >
-              <CardFace card={card} />
-              {isSpoiler(card) && (
-                <Badge className='absolute start-1 top-1 ring-2 ring-background'>
-                  สปอยล์
-                </Badge>
-              )}
-              <CountBadge count={countOf?.(card) ?? 0} />
-            </button>
+            <CardHover card={card}>
+              <button
+                type='button'
+                className='relative block w-full rounded-lg outline-offset-2 transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-ring'
+                aria-label={`${card.name} ${card.id}`}
+                onClick={() => (onPick ?? onOpen)(card)}
+              >
+                <CardFace card={card} />
+                {isSpoiler(card) && (
+                  <Badge className='absolute start-1 top-1 ring-2 ring-background'>
+                    สปอยล์
+                  </Badge>
+                )}
+                <CountBadge count={countOf?.(card) ?? 0} />
+              </button>
+            </CardHover>
             <div className='flex items-center justify-between gap-2 text-xs text-muted-foreground'>
               <span>{card.id}</span>
               <span className='flex items-center gap-1'>

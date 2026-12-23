@@ -49,6 +49,20 @@ function timingLabel(tag: string): string | undefined {
   return TIMINGS[normaliseTag(tag)]
 }
 
+export type TagKind = 'timing' | 'keyword' | 'don' | 'counter' | 'trigger'
+
+const KEYWORD_TAGS = new Set(
+  Object.values(KEYWORDS).map((keyword) => keyword.split(': ')[0])
+)
+
+/** What a Thai tag stands for, which decides its colour. */
+export function tagKind(tag: string): TagKind {
+  if (tag.startsWith('ติด DON!!')) return 'don'
+  if (tag === TIMINGS.counter) return 'counter'
+  if (tag === TIMINGS.trigger) return 'trigger'
+  return KEYWORD_TAGS.has(tag) ? 'keyword' : 'timing'
+}
+
 const DURATIONS: [RegExp, string][] = [
   [/ at the end of this turn$/i, 'ตอนจบเทิร์นนี้'],
   [/ during this turn$/i, 'ในเทิร์นนี้'],
@@ -1266,7 +1280,11 @@ export function explainEffect(effect: string): EffectBlock[] {
         continue
       }
       if (keyword) {
-        blocks.push({ tags, lines: [{ text: keyword, translated: true }] })
+        const [name, meaning] = keyword.split(': ')
+        blocks.push({
+          tags: [...tags, name],
+          lines: [{ text: meaning, translated: true }],
+        })
         tags = []
         continue
       }

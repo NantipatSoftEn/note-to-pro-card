@@ -4,6 +4,7 @@ import { useCollection } from '@/stores/collection-store'
 import { Button } from '@/components/ui/button'
 import { Main } from '@/components/layout/main'
 import { CardFace } from '@/features/cards/components/card-face'
+import { CardHover } from '@/features/cards/components/card-hover'
 import { CardSheet } from '@/features/cards/components/card-sheet'
 import {
   CardDataStatus,
@@ -64,14 +65,16 @@ export function SharedDeck() {
           <DeckGallery rows={deckRows(deck, byId)} onOpen={setSelected} />
           <div className='space-y-6 max-lg:-order-1'>
             {leaderCard && (
-              <button
-                type='button'
-                className='block w-32'
-                aria-label={`เปิดลีดเดอร์ ${leaderCard.name}`}
-                onClick={() => setSelected(leaderCard)}
-              >
-                <CardFace card={leaderCard} />
-              </button>
+              <CardHover card={leaderCard}>
+                <button
+                  type='button'
+                  className='block w-32'
+                  aria-label={`เปิดลีดเดอร์ ${leaderCard.name}`}
+                  onClick={() => setSelected(leaderCard)}
+                >
+                  <CardFace card={leaderCard} />
+                </button>
+              </CardHover>
             )}
             {!cardData.isLoading && <DeckCheck deck={deck} byId={byId} />}
             <DeckStatsView deck={deck} byId={byId} />
