@@ -10,9 +10,9 @@ const COLUMNS = 7
 const HEADER = 90
 const CARD_WIDTH = (WIDTH - MARGIN * 2 - GAP * (COLUMNS - 1)) / COLUMNS
 const CARD_HEIGHT = (CARD_WIDTH * 88) / 63
-const INK = '#14272b'
-const MUTED = '#5b6b70'
-const ACCENT = '#005b63'
+const INK = '#171717'
+const MUTED = '#636363'
+const ACCENT = '#171717'
 
 /** Breaks text at spaces so that each line fits the width. */
 function wrap(
@@ -88,7 +88,7 @@ async function drawCard(
   }
   context.restore()
 
-  context.strokeStyle = '#c9d3d5'
+  context.strokeStyle = '#d4d4d4'
   context.beginPath()
   context.roundRect(x, y, CARD_WIDTH, CARD_HEIGHT, 10)
   context.stroke()
@@ -127,7 +127,7 @@ export async function drawDeckImage(
   canvas.height =
     MARGIN * 2 + HEADER + rows * CARD_HEIGHT + Math.max(0, rows - 1) * GAP
   const context = canvas.getContext('2d')!
-  context.fillStyle = '#eef3f3'
+  context.fillStyle = '#f5f5f5'
   context.fillRect(0, 0, canvas.width, canvas.height)
 
   context.fillStyle = INK

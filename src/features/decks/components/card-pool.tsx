@@ -103,7 +103,7 @@ export function CardPool({
             >
               <SlidersHorizontal className='size-4' />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align='end' className='deck-theme'>
+            <DropdownMenuContent align='end'>
               <DropdownMenuLabel>เรียงตาม</DropdownMenuLabel>
               <DropdownMenuRadioGroup
                 value={sort}
@@ -177,7 +177,7 @@ export function CardPool({
                     {isSpoiler(card) && (
                       <span
                         title='การ์ดยังไม่วางขาย'
-                        className='absolute end-1 bottom-[8.5%] rounded-md bg-[#a493ff] p-1 text-[#04121f] shadow ring-1 ring-black/20'
+                        className='absolute end-1 bottom-[8.5%] rounded-md bg-white p-1 text-black shadow ring-1 ring-black/20'
                       >
                         <FlaskConical className='size-3.5' />
                         <span className='sr-only'>สปอยล์</span>
