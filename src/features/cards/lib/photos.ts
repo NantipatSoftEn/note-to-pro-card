@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { idbDelete, idbGet, idbSet } from './idb'
+import { idbDelete, idbGet, idbKeys, idbSet } from './idb'
 
 const MAX_WIDTH = 600
 
@@ -25,6 +25,16 @@ export function useCardPhoto(cardId: string) {
   }).data
 }
 
+const PHOTO_IDS = ['card-photo-ids']
+
+/** Numbers of the cards with a photo of the user's own. */
+export function usePhotoIds() {
+  return useQuery({
+    queryKey: PHOTO_IDS,
+    queryFn: async () => (await idbKeys('photos')).map(String),
+  }).data
+}
+
 /** Saves a photo for a card, or removes it when the file is null. */
 export function useSavePhoto(cardId: string) {
   const queryClient = useQueryClient()
@@ -38,7 +48,10 @@ export function useSavePhoto(cardId: string) {
       await idbSet('photos', cardId, photo)
       return photo
     },
-    onSuccess: (photo) => queryClient.setQueryData(photoKey(cardId), photo),
+    onSuccess: (photo) => {
+      queryClient.setQueryData(photoKey(cardId), photo)
+      return queryClient.invalidateQueries({ queryKey: PHOTO_IDS })
+    },
   })
 }
 
@@ -59,6 +72,7 @@ export function useSavePhotos() {
       }
       return failed
     },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: PHOTO_IDS }),
   })
 }
 

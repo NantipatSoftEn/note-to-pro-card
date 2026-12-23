@@ -1,4 +1,4 @@
-import { thaiName, thaiTraits } from './thai'
+import { knownTraits, thaiName, thaiTraits } from './thai'
 
 export const CARD_COLORS = [
   'Red',
@@ -131,7 +131,14 @@ export type CardFilters = {
   cost: string
   /** A counter value, where 0 means no counter. */
   counter: string
+  /** Types such as "Navy". A card needs one of them, none means every card. */
+  traits: string[]
+  /** What the card still lacks. */
+  missing: 'picture' | 'thaiEffect' | 'all'
 }
+
+/** Numbers of the cards that lack a picture or a Thai effect. */
+export type MissingCards = Record<'picture' | 'thaiEffect', Set<string>>
 
 export const emptyFilters: CardFilters = {
   query: '',
@@ -140,9 +147,15 @@ export const emptyFilters: CardFilters = {
   type: 'all',
   cost: 'all',
   counter: 'all',
+  traits: [],
+  missing: 'all',
 }
 
-export function filterCards(cards: Card[], filters: CardFilters): Card[] {
+export function filterCards(
+  cards: Card[],
+  filters: CardFilters,
+  missing?: MissingCards
+): Card[] {
   const words = filters.query.toLowerCase().split(/\s+/).filter(Boolean)
   return cards.filter((card) => {
     if (filters.set !== 'all' && card.setId !== filters.set) return false
@@ -159,6 +172,13 @@ export function filterCards(cards: Card[], filters: CardFilters): Card[] {
       (card.type !== 'Character' ||
         (card.counter ?? 0) !== Number(filters.counter))
     )
+      return false
+    if (
+      filters.traits.length > 0 &&
+      !knownTraits(card.traits).some((trait) => filters.traits.includes(trait))
+    )
+      return false
+    if (filters.missing !== 'all' && !missing?.[filters.missing].has(card.id))
       return false
     const text =
       `${card.id} ${card.name} ${card.traits} ${card.effect ?? ''} ${thaiName(card.name) ?? ''} ${thaiTraits(card.traits) ?? ''}`.toLowerCase()

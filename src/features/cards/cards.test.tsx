@@ -48,6 +48,43 @@ it('shows the Thai effect of a card without calling another site', async () => {
   ).toEqual([])
 })
 
+it('filters by a click on the overview and by several types', async () => {
+  vi.mocked(fetchCatalog).mockResolvedValue([
+    { ...karoo, image_url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' },
+    // Not released, so it has neither a picture nor an effect.
+    {
+      ...karoo,
+      id: 'EB99-001',
+      name: 'Smoker',
+      colors: ['Red'],
+      traits: 'Navy',
+    },
+  ])
+  const { getByRole, getByText } = await render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Cards />
+    </QueryClientProvider>
+  )
+  const tile = (name: RegExp) => getByRole('button', { name })
+  await expect.element(tile(/^การ์ดทั้งหมด 2$/)).toBeInTheDocument()
+  await expect.element(tile(/^แดง 2$/)).toBeInTheDocument()
+  await expect.element(tile(/^น้ำเงิน 1$/)).toBeInTheDocument()
+  await expect.element(tile(/^ยังไม่มีเอฟเฟกต์ภาษาไทย 1$/)).toBeInTheDocument()
+
+  await userEvent.click(tile(/^ยังไม่มีรูป 1$/))
+  await expect.element(getByText('พบ 1 ใบ')).toBeInTheDocument()
+  await expect.element(getByText('EB99-001')).toBeInTheDocument()
+
+  // The numbers follow the filters.
+  await expect.element(tile(/^น้ำเงิน 0$/)).toBeInTheDocument()
+  await userEvent.click(tile(/^การ์ดที่ตรงตัวกรอง 1 จาก 2/))
+  await userEvent.click(tile(/^กรองตามเผ่า/))
+  await userEvent.click(getByRole('option', { name: /Navy/ }))
+  await expect.element(getByText('พบ 1 ใบ')).toBeInTheDocument()
+  await userEvent.click(getByRole('option', { name: /Alabasta/ }))
+  await expect.element(getByText('พบ 2 ใบ')).toBeInTheDocument()
+})
+
 it('has a Thai text for every effect that ships with the site', async () => {
   const effects = await fetchEffects()
   const untranslated = Object.entries(effects).filter(([, effect]) =>

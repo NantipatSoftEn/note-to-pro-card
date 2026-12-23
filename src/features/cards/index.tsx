@@ -24,7 +24,7 @@ export function Cards() {
           </div>
         </div>
         <CardDataStatus {...cardData} />
-        <CardBrowser cards={cardData.cards} onOpen={setSelected} />
+        <CardBrowser showOverview cards={cardData.cards} onOpen={setSelected} />
         <footer className='border-t pt-4 text-xs leading-relaxed text-muted-foreground'>
           รูปการ์ดจาก oplaytcg.com เอฟเฟกต์จาก{' '}
           <a

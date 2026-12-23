@@ -43,9 +43,12 @@ export const idbSet = (store: StoreName, key: string, value: unknown) =>
 export const idbDelete = (store: StoreName, key: string) =>
   run(store, 'readwrite', (s) => s.delete(key))
 
+export const idbKeys = (store: StoreName) =>
+  run(store, 'readonly', (s) => s.getAllKeys())
+
 export async function idbEntries<T>(store: StoreName): Promise<[string, T][]> {
   const [keys, values] = await Promise.all([
-    run(store, 'readonly', (s) => s.getAllKeys()),
+    idbKeys(store),
     run(store, 'readonly', (s) => s.getAll() as IDBRequest<T[]>),
   ])
   return keys.map((key, i) => [String(key), values[i]])

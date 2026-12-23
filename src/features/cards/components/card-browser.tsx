@@ -25,9 +25,12 @@ import {
   sortCards,
   typeLabel,
 } from '../data/card'
+import { useMissingCards } from '../data/missing'
 import { thaiName } from '../data/thai'
 import { CardFace } from './card-face'
+import { CardOverview } from './card-overview'
 import { CountBadge } from './count-badge'
+import { TraitFilter } from './trait-filter'
 
 const PAGE = 48
 
@@ -41,6 +44,8 @@ type CardBrowserProps = {
   /** Controls shown under each card, such as deck copies. */
   renderAction?: (card: Card) => ReactNode
   empty?: string
+  /** Shows card totals and the filter for cards that lack something. */
+  showOverview?: boolean
 }
 
 function FilterSelect({
@@ -78,6 +83,7 @@ export function CardBrowser({
   countOf,
   renderAction,
   empty = 'ไม่พบการ์ดที่ตรงกับตัวกรอง',
+  showOverview = false,
 }: CardBrowserProps) {
   const notes = useCollection((state) => state.notes)
   const [filters, setFilters] = useState<CardFilters>(emptyFilters)
@@ -89,9 +95,10 @@ export function CardBrowser({
     () => [...new Set(cards.map((card) => card.setId))].sort(),
     [cards]
   )
+  const missing = useMissingCards(cards, showOverview)
   const found = useMemo(
-    () => sortCards(filterCards(cards, deferredFilters), sort),
-    [cards, deferredFilters, sort]
+    () => sortCards(filterCards(cards, deferredFilters, missing), sort),
+    [cards, deferredFilters, missing, sort]
   )
 
   const change = (part: Partial<CardFilters>) => {
@@ -101,6 +108,16 @@ export function CardBrowser({
 
   return (
     <div className='@container space-y-4'>
+      {showOverview && cards.length > 0 && (
+        <CardOverview
+          cards={cards}
+          found={found.length}
+          missing={missing}
+          filters={filters}
+          countedFilters={deferredFilters}
+          onChange={change}
+        />
+      )}
       <div className='flex flex-wrap gap-2'>
         <Input
           type='search'
@@ -147,6 +164,24 @@ export function CardBrowser({
             ['0', 'ไม่มีเคาน์เตอร์'],
           ]}
         />
+        <TraitFilter
+          cards={cards}
+          value={filters.traits}
+          onChange={(traits) => change({ traits })}
+        />
+        {showOverview && (
+          <FilterSelect
+            label='ข้อมูลที่ขาด'
+            value={filters.missing}
+            onChange={(value) =>
+              change({ missing: value as CardFilters['missing'] })
+            }
+            options={[
+              ['picture', 'ยังไม่มีรูป'],
+              ['thaiEffect', 'ยังไม่มีเอฟเฟกต์ภาษาไทย'],
+            ]}
+          />
+        )}
         <Select
           value={sort}
           onValueChange={(value) => setSort(value as CardSort)}
