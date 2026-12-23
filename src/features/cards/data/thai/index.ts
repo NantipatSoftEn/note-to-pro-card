@@ -30,32 +30,44 @@ export function thaiName(name: string): string | null {
 export const isTrait = (text: string) => byTrait.has(text.toLowerCase())
 
 /**
- * The Thai types of a card. Some cards list their types without a separator, as
- * in "Animal Straw Hat Crew", so the longest known type is taken each time.
+ * The types of a card as written, longest known type first. Some cards list
+ * them without a separator, as in "Animal Straw Hat Crew". Unknown words stay
+ * as they are.
  */
-export function thaiTraits(text: string): string | null {
+function splitTraits(text: string): string[] {
   const found: string[] = []
   for (const part of text.split('/')) {
     const words = part.replace(/\\/g, ' ').split(/\s+/).filter(Boolean)
     for (let start = 0; start < words.length; ) {
       let end = words.length
-      while (
-        end > start &&
-        !byTrait.has(words.slice(start, end).join(' ').toLowerCase())
-      )
+      while (end > start + 1 && !isTrait(words.slice(start, end).join(' ')))
         end--
-      if (end === start) {
-        // An unknown word stays as it is.
-        found.push(words[start])
-        start++
-      } else {
-        found.push(
-          byTrait.get(words.slice(start, end).join(' ').toLowerCase())!
-        )
-        start = end
-      }
+      found.push(words.slice(start, end).join(' '))
+      start = end
     }
   }
-  const thai = found.join(' / ')
+  return found
+}
+
+/** The Thai types of a card. */
+export function thaiTraits(text: string): string | null {
+  const thai = splitTraits(text)
+    .map((trait) => byTrait.get(trait.toLowerCase()) ?? trait)
+    .join(' / ')
   return /[\u0E00-\u0E7F]/.test(thai) ? thai : null
+}
+
+// Two spellings of one type share their Thai name, so they count as one type.
+const traitByThai = new Map<string, string>()
+for (const [trait, thai] of Object.entries(traits)) {
+  if (!traitByThai.has(thai)) traitByThai.set(thai, trait)
+}
+
+/** The known types of a card, in English and spelled one way. */
+export function knownTraits(text: string): string[] {
+  const known = splitTraits(text).flatMap((trait) => {
+    const thai = byTrait.get(trait.toLowerCase())
+    return thai ? [traitByThai.get(thai)!] : []
+  })
+  return [...new Set(known)]
 }

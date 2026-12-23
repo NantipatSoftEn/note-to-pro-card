@@ -40,6 +40,22 @@ it('filterCards matches every word and filter', () => {
   expect(match({ cost: '5', counter: '0' })).toBe(1)
   expect(match({ cost: '4' })).toBe(0)
   expect(match({ counter: '1000' })).toBe(0)
+  expect(match({ traits: ['Navy', 'Supernovas'] })).toBe(1)
+  expect(match({ traits: ['Navy'] })).toBe(0)
+})
+
+it('filterCards keeps the cards that lack a picture or a Thai effect', () => {
+  const cards = [catalogCard(row), catalogCard({ ...row, id: 'P-004' })]
+  const missing = {
+    picture: new Set(['P-004']),
+    thaiEffect: new Set<string>(),
+  }
+  const ids = (what: 'picture' | 'thaiEffect') =>
+    filterCards(cards, { ...emptyFilters, missing: what }, missing).map(
+      (card) => card.id
+    )
+  expect(ids('picture')).toEqual(['P-004'])
+  expect(ids('thaiEffect')).toEqual([])
 })
 
 it('sortCards orders by cost or power without changing the input', () => {

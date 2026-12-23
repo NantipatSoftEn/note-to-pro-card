@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { thaiName, thaiTraits } from '.'
+import { knownTraits, thaiName, thaiTraits } from '.'
 
 describe('thaiName', () => {
   it('ignores punctuation and joins the names on a shared card', () => {
@@ -26,4 +26,15 @@ describe('thaiTraits', () => {
     expect(thaiTraits('')).toBeNull()
     expect(thaiTraits('?')).toBeNull()
   })
+})
+
+it('knownTraits splits types and spells each one way', () => {
+  expect(knownTraits('Animal Straw Hat Crew')).toEqual([
+    'Animal',
+    'Straw Hat Crew',
+  ])
+  expect(knownTraits('New Giant Pirates')).toEqual(
+    knownTraits('New Giant Pirate Crew')
+  )
+  expect(knownTraits('? / 1000')).toEqual([])
 })
