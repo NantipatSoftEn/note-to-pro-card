@@ -1,0 +1,143 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { render } from 'vitest-browser-react'
+import { page, userEvent } from 'vitest/browser'
+import { type Deck, useCollection } from '@/stores/collection-store'
+import { type CatalogRow } from '@/features/cards/data/card'
+import { fetchCatalog } from '@/features/cards/data/card-api'
+import { DeckEditor } from './deck-builder'
+
+vi.mock('@/components/layout/header', () => ({
+  Header: ({ children }: { children: React.ReactNode }) => children,
+}))
+vi.mock(import('@/features/cards/data/card-api'), async (original) => ({
+  ...(await original()),
+  fetchCatalog: vi.fn(),
+}))
+
+const row = (id: string, part: Partial<CatalogRow>): CatalogRow => ({
+  id,
+  name: id,
+  type: 'Character',
+  colors: ['Blue'],
+  cost: 1,
+  power: 2000,
+  counter: 1000,
+  life: null,
+  attribute: 'Slash',
+  traits: 'Navy',
+  rarity: 'C',
+  set_id: 'XX01',
+  set_name: '',
+  image_url: null,
+  image_full_url: null,
+  release_date: null,
+  ...part,
+})
+
+/** The editor on a route of its own, next to a page to leave to. */
+async function open(deck: Partial<Deck>) {
+  const id = useCollection.getState().createDeck(deck)
+  function Editor() {
+    const saved = useCollection((state) => state.decks.find((d) => d.id === id))
+    return saved ? <DeckEditor saved={saved} /> : null
+  }
+  const root = createRootRoute()
+  const router = createRouter({
+    routeTree: root.addChildren([
+      createRoute({
+        getParentRoute: () => root,
+        path: '/decks',
+        component: () => 'deck list',
+      }),
+      createRoute({
+        getParentRoute: () => root,
+        path: '/decks/$deckId',
+        component: Editor,
+      }),
+    ]),
+    history: createMemoryHistory({ initialEntries: [`/decks/${id}`] }),
+  })
+  await render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router as never} />
+    </QueryClientProvider>
+  )
+  const stored = () =>
+    useCollection.getState().decks.find((item) => item.id === id)
+  return { stored }
+}
+
+beforeEach(async () => {
+  await page.viewport(1400, 900)
+  vi.mocked(fetchCatalog).mockResolvedValue([
+    row('XX01-001', { type: 'Leader', cost: null, counter: null, life: 5 }),
+    row('XX01-002', { name: 'Koby' }),
+    row('XX01-003', { name: 'Garp', cost: 5, counter: null }),
+    row('XX01-004', { name: 'Zoro', colors: ['Green'] }),
+  ])
+})
+
+const button = (name: string | RegExp) =>
+  page.getByRole('button', { name, exact: true })
+
+it('saves changes only when asked', async () => {
+  const { stored } = await open({ name: 'Navy', leaderId: 'XX01-001' })
+  await expect.element(button('อัปเดตเด็ค')).toBeDisabled()
+  await expect.element(button('Koby XX01-002')).toBeInTheDocument()
+  // Another color than the Leader's.
+  expect(button('Zoro XX01-004').elements()).toHaveLength(0)
+
+  await userEvent.click(button('Koby XX01-002'))
+  await userEvent.click(button('Koby XX01-002'))
+  await expect
+    .element(page.getByRole('group', { name: 'Koby ×2' }))
+    .toBeInTheDocument()
+  expect(stored()?.cards).toEqual({})
+
+  await userEvent.click(button('อัปเดตเด็ค'))
+  expect(stored()?.cards).toEqual({ 'XX01-002': 2 })
+  await expect.element(button('อัปเดตเด็ค')).toBeDisabled()
+
+  await userEvent.hover(page.getByRole('group', { name: 'Koby ×2' }))
+  await userEvent.click(button('ลด Koby'))
+  await expect
+    .element(page.getByRole('group', { name: 'Koby ×1' }))
+    .toBeInTheDocument()
+  expect(stored()?.cards).toEqual({ 'XX01-002': 2 })
+})
+
+it('asks before leaving with unsaved changes', async () => {
+  const { stored } = await open({ name: 'Navy', leaderId: 'XX01-001' })
+  await userEvent.click(button('Garp XX01-003'))
+  await userEvent.click(page.getByRole('link', { name: 'เด็คของฉัน' }))
+  await userEvent.click(button('อยู่ต่อ'))
+  await expect
+    .element(page.getByRole('group', { name: 'Garp ×1' }))
+    .toBeInTheDocument()
+
+  await userEvent.click(page.getByRole('link', { name: 'เด็คของฉัน' }))
+  await userEvent.click(button('ออกโดยไม่บันทึก'))
+  await expect.element(page.getByText('deck list')).toBeInTheDocument()
+  expect(stored()?.cards).toEqual({})
+})
+
+it('saves a copy as a new deck and leaves the old one as it was', async () => {
+  const { stored } = await open({ name: 'Copied', leaderId: 'XX01-001' })
+  await userEvent.click(button('Garp XX01-003'))
+  await userEvent.click(button('บันทึกเป็นเด็คใหม่'))
+  const copy = () =>
+    useCollection
+      .getState()
+      .decks.find((deck) => deck.name === 'Copied (สำเนา)')
+  await expect.poll(copy).toBeDefined()
+  expect(copy()?.cards).toEqual({ 'XX01-003': 1 })
+  expect(stored()?.cards).toEqual({})
+})

@@ -24,7 +24,8 @@ pnpm run dev
   `node scripts/update-effects.mjs` to refresh it from
   [optcgapi.com](https://optcgapi.com).
 - Notes and decks are in `localStorage` and synced with Supabase. The newest edit
-  of each item wins. Photos are in IndexedDB and stay on the device.
+  of each item wins. The deck page changes a deck only when it is saved with the
+  button. Photos are in IndexedDB and stay on the device.
 - Thai summaries come from the wording rules in
   `src/features/cards/data/effect-thai.ts`, with rare sentences in
   `effect-thai-phrases.ts`. Wording without a rule stays in English.

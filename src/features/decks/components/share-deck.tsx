@@ -1,9 +1,9 @@
+import { type ReactNode } from 'react'
 import { useRouter } from '@tanstack/react-router'
-import { ImageDown, Link2, Share2 } from 'lucide-react'
+import { ImageDown, Link2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { type Deck } from '@/stores/collection-store'
 import { downloadBlob } from '@/lib/download'
-import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,9 +17,12 @@ import { drawDeckImage } from '../lib/deck-image'
 export function ShareDeck({
   deck,
   byId,
+  children,
 }: {
   deck: Deck
   byId: Map<string, Card>
+  /** The button that opens the menu. */
+  children: ReactNode
 }) {
   const router = useRouter()
 
@@ -52,12 +55,8 @@ export function ShareDeck({
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button size='sm' variant='outline'>
-          <Share2 /> แชร์
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end'>
+      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='deck-theme'>
         <DropdownMenuItem onSelect={() => void copyLink()}>
           <Link2 /> คัดลอกลิงก์เด็ค
         </DropdownMenuItem>

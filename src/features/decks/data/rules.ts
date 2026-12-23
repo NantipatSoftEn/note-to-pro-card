@@ -35,6 +35,16 @@ export function deckSize(deck: Pick<Deck, 'cards'>): number {
   return Object.values(deck.cards).reduce((sum, copies) => sum + copies, 0)
 }
 
+/** Whether two versions of a deck have the same content. */
+export function sameDeck(a: Deck, b: Deck): boolean {
+  return (
+    a.name === b.name &&
+    a.leaderId === b.leaderId &&
+    a.note === b.note &&
+    toDeckList(a) === toDeckList(b)
+  )
+}
+
 export function maxCopies(card: Card | undefined): number {
   return /any number of this card/i.test(card?.effect ?? '')
     ? DECK_SIZE

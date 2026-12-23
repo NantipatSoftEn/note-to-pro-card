@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
-import { type Deck, useCollection } from '@/stores/collection-store'
+import { type Deck } from '@/stores/collection-store'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -18,11 +18,15 @@ import { parseDeckList, toDeckList } from '../data/rules'
 export function DeckListDialog({
   deck,
   byId,
+  onApply,
+  children,
 }: {
   deck: Deck
   byId: Map<string, Card>
+  onApply: (list: Pick<Deck, 'leaderId' | 'cards'>) => void
+  /** The button that opens the dialog. */
+  children: ReactNode
 }) {
-  const updateDeck = useCollection((state) => state.updateDeck)
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
 
@@ -41,7 +45,7 @@ export function DeckListDialog({
       toast.error('ไม่พบรายการการ์ด ใช้รูปแบบ 4xOP01-016 บรรทัดละใบ')
       return
     }
-    updateDeck(deck.id, {
+    onApply({
       leaderId: list.leaderId ?? deck.leaderId,
       cards: list.cards,
     })
@@ -56,14 +60,10 @@ export function DeckListDialog({
         setOpen(next)
       }}
     >
-      <DialogTrigger asChild>
-        <Button variant='outline' size='sm'>
-          รายการเด็ค
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent className='deck-theme'>
         <DialogHeader>
-          <DialogTitle>รายการเด็ค</DialogTitle>
+          <DialogTitle>นำเข้า / ส่งออกเด็ค</DialogTitle>
           <DialogDescription>
             คัดลอกไปแชร์ หรือวางรายการใหม่แบบ 4xOP01-016
             บรรทัดละใบเพื่อแทนเด็คนี้

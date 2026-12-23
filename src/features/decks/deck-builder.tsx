@@ -1,6 +1,11 @@
-import { useMemo, useState } from 'react'
-import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
-import { LayoutGrid, List, Minus, Plus } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import {
+  getRouteApi,
+  Link,
+  useBlocker,
+  useNavigate,
+} from '@tanstack/react-router'
+import { ChevronLeft, Minus, Plus, Share2, ShipWheel } from 'lucide-react'
 import { toast } from 'sonner'
 import { type Deck, useCollection } from '@/stores/collection-store'
 import { Button } from '@/components/ui/button'
@@ -9,53 +14,47 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Main } from '@/components/layout/main'
-import { CardBrowser } from '@/features/cards/components/card-browser'
-import { CardFace } from '@/features/cards/components/card-face'
-import { CardHover } from '@/features/cards/components/card-hover'
 import { CardSheet } from '@/features/cards/components/card-sheet'
 import {
   CardDataStatus,
   PageHeader,
 } from '@/features/cards/components/page-header'
-import { type Card, typeLabel } from '@/features/cards/data/card'
+import { type Card } from '@/features/cards/data/card'
 import { useCards } from '@/features/cards/data/use-cards'
-import { DeckCheck } from './components/deck-check'
-import { DeckGallery } from './components/deck-gallery'
-import { DeckListDialog } from './components/deck-list-dialog'
-import { DeckStatsView } from './components/deck-stats'
-import { RenameDeck } from './components/rename-deck'
+import { CardPool } from './components/card-pool'
+import { DeckOverview, type Highlight } from './components/deck-overview'
+import { DeckPiles } from './components/deck-piles'
+import { DeckToolbar } from './components/deck-toolbar'
 import { ShareDeck } from './components/share-deck'
 import {
-  DECK_SIZE,
   deckRows,
   deckSize,
+  deckStats,
   matchesLeader,
   maxCopies,
+  sameDeck,
 } from './data/rules'
 
 const route = getRouteApi('/_authenticated/decks/$deckId')
 
 function Copies({
-  deck,
-  id,
+  copies,
   card,
+  onChange,
 }: {
-  deck: Deck
-  id: string
-  card: Card | undefined
+  copies: number
+  card: Card
+  onChange: (copies: number) => void
 }) {
-  const setCopies = useCollection((state) => state.setCopies)
-  const copies = deck.cards[id] ?? 0
-  const name = card?.name ?? id
   return (
     <div className='flex shrink-0 items-center gap-1'>
       <Button
         size='icon'
         variant='outline'
         className='size-8'
-        aria-label={`ลด ${name}`}
+        aria-label={`ลด ${card.name}`}
         disabled={copies === 0}
-        onClick={() => setCopies(deck.id, id, copies - 1)}
+        onClick={() => onChange(copies - 1)}
       >
         <Minus />
       </Button>
@@ -66,141 +65,12 @@ function Copies({
         size='icon'
         variant='outline'
         className='size-8'
-        aria-label={`เพิ่ม ${name}`}
+        aria-label={`เพิ่ม ${card.name}`}
         disabled={copies >= maxCopies(card)}
-        onClick={() => setCopies(deck.id, id, copies + 1)}
+        onClick={() => onChange(copies + 1)}
       >
         <Plus />
       </Button>
-    </div>
-  )
-}
-
-function DeckPanel({
-  deck,
-  byId,
-  onOpen,
-}: {
-  deck: Deck
-  byId: Map<string, Card>
-  onOpen: (card: Card) => void
-}) {
-  const updateDeck = useCollection((state) => state.updateDeck)
-  const leader = deck.leaderId ? byId.get(deck.leaderId) : undefined
-  const rows = deckRows(deck, byId)
-  const [view, setView] = useState<'pictures' | 'list'>('pictures')
-
-  return (
-    <div className='space-y-6'>
-      <div className='flex items-center gap-4'>
-        {leader ? (
-          <CardHover card={leader}>
-            <button
-              type='button'
-              className='w-24 shrink-0'
-              aria-label={`เปิดลีดเดอร์ ${leader.name}`}
-              onClick={() => onOpen(leader)}
-            >
-              <CardFace card={leader} />
-            </button>
-          </CardHover>
-        ) : (
-          <div className='flex aspect-[63/88] w-24 shrink-0 items-center justify-center rounded-lg border border-dashed text-center text-xs text-muted-foreground'>
-            {deck.leaderId ?? 'เลือกลีดเดอร์'}
-          </div>
-        )}
-        <div className='space-y-2'>
-          <p className='text-3xl font-bold tabular-nums'>
-            {deckSize(deck)}
-            <span className='text-base font-normal text-muted-foreground'>
-              /{DECK_SIZE} ใบ
-            </span>
-          </p>
-          {deck.leaderId && (
-            <Button
-              size='sm'
-              variant='outline'
-              onClick={() => updateDeck(deck.id, { leaderId: null })}
-            >
-              เปลี่ยนลีดเดอร์
-            </Button>
-          )}
-        </div>
-      </div>
-
-      <DeckCheck deck={deck} byId={byId} />
-
-      {rows.length > 0 && (
-        <>
-          <section className='space-y-3'>
-            <div className='flex items-center justify-between'>
-              <h2 className='text-sm font-medium'>การ์ดในเด็ค</h2>
-              <div className='flex gap-1'>
-                <Button
-                  size='sm'
-                  variant={view === 'pictures' ? 'secondary' : 'ghost'}
-                  aria-pressed={view === 'pictures'}
-                  onClick={() => setView('pictures')}
-                >
-                  <LayoutGrid /> รูป
-                </Button>
-                <Button
-                  size='sm'
-                  variant={view === 'list' ? 'secondary' : 'ghost'}
-                  aria-pressed={view === 'list'}
-                  onClick={() => setView('list')}
-                >
-                  <List /> รายการ
-                </Button>
-              </div>
-            </div>
-            {view === 'pictures' ? (
-              <DeckGallery rows={rows} onOpen={onOpen} />
-            ) : (
-              <ul className='divide-y'>
-                {rows.map(({ id, card }) => (
-                  <li key={id} className='flex items-center gap-3 py-2'>
-                    <span className='w-6 shrink-0 text-center font-semibold tabular-nums'>
-                      {card?.cost ?? '–'}
-                    </span>
-                    <CardHover card={card}>
-                      <button
-                        type='button'
-                        className='min-w-0 flex-1 text-start'
-                        disabled={!card}
-                        onClick={() => card && onOpen(card)}
-                      >
-                        <span className='block truncate text-sm font-medium'>
-                          {card?.name ?? id}
-                        </span>
-                        <span className='block text-xs text-muted-foreground'>
-                          {id}
-                          {card && ` · ${typeLabel[card.type]}`}
-                        </span>
-                      </button>
-                    </CardHover>
-                    <Copies deck={deck} id={id} card={card} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <DeckStatsView deck={deck} byId={byId} />
-        </>
-      )}
-
-      <div className='space-y-2'>
-        <Label htmlFor='deck-note'>โน้ตเด็ค</Label>
-        <Textarea
-          id='deck-note'
-          rows={4}
-          placeholder='แผนการเล่น มัลลิแกน หรือแมตช์อัป'
-          value={deck.note}
-          onChange={(event) =>
-            updateDeck(deck.id, { note: event.target.value })
-          }
-        />
-      </div>
     </div>
   )
 }
@@ -210,24 +80,6 @@ export function DeckBuilder() {
   const deck = useCollection((state) =>
     state.decks.find((item) => item.id === deckId)
   )
-  const updateDeck = useCollection((state) => state.updateDeck)
-  const setCopies = useCollection((state) => state.setCopies)
-  const deleteDeck = useCollection((state) => state.deleteDeck)
-  const navigate = useNavigate()
-  const cardData = useCards()
-  const { cards, byId } = cardData
-  const [selected, setSelected] = useState<Card | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState(false)
-
-  const leaderId = deck?.leaderId ?? null
-  const choices = useMemo(() => {
-    if (!leaderId) return cards.filter((card) => card.type === 'Leader')
-    const leader = byId.get(leaderId)
-    return cards.filter(
-      (card) => card.type !== 'Leader' && matchesLeader(card, leader)
-    )
-  }, [cards, byId, leaderId])
-
   if (!deck) {
     return (
       <>
@@ -243,10 +95,59 @@ export function DeckBuilder() {
       </>
     )
   }
+  // A new key drops the unsaved changes of the deck that was open before.
+  return <DeckEditor key={deck.id} saved={deck} />
+}
+
+/** Edits a copy of the deck. The saved deck changes only on a save. */
+export function DeckEditor({ saved }: { saved: Deck }) {
+  const updateDeck = useCollection((state) => state.updateDeck)
+  const createDeck = useCollection((state) => state.createDeck)
+  const deleteDeck = useCollection((state) => state.deleteDeck)
+  const navigate = useNavigate()
+  const cardData = useCards()
+  const { cards, byId } = cardData
+  const [changes, setChanges] = useState<Partial<Deck>>({})
+  const [selected, setSelected] = useState<Card | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [showStats, setShowStats] = useState(true)
+  const [highlight, setHighlight] = useState<Highlight | null>(null)
+
+  const deck = useMemo(() => ({ ...saved, ...changes }), [saved, changes])
+  const dirty = !sameDeck(deck, saved)
+  const change = (part: Partial<Deck>) =>
+    setChanges((current) => ({ ...current, ...part }))
+  const setCopies = (id: string, copies: number) =>
+    setChanges((current) => {
+      const next = { ...(current.cards ?? saved.cards), [id]: copies }
+      if (copies <= 0) delete next[id]
+      return { ...current, cards: next }
+    })
+
+  // Leaving on purpose, after a save or a delete, needs no question.
+  const leaving = useRef(false)
+  const blocker = useBlocker({
+    shouldBlockFn: ({ current, next }) =>
+      dirty && !leaving.current && current.pathname !== next.pathname,
+    enableBeforeUnload: () => dirty && !leaving.current,
+    withResolver: true,
+  })
+
+  const leader = deck.leaderId ? byId.get(deck.leaderId) : undefined
+  const choices = useMemo(() => {
+    if (!deck.leaderId) return cards.filter((card) => card.type === 'Leader')
+    return cards.filter(
+      (card) => card.type !== 'Leader' && matchesLeader(card, leader)
+    )
+  }, [cards, deck.leaderId, leader])
+  const rows = useMemo(() => deckRows(deck, byId), [deck, byId])
+  const knownRows = rows.flatMap(({ card, copies }) =>
+    card ? [{ card, copies }] : []
+  )
 
   const pick = (card: Card) => {
     if (card.type === 'Leader') {
-      updateDeck(deck.id, { leaderId: card.id })
+      change({ leaderId: card.id })
       return
     }
     const copies = deck.cards[card.id] ?? 0
@@ -254,104 +155,226 @@ export function DeckBuilder() {
       toast.info(`${card.name} ใส่ครบ ${copies} ใบแล้ว`)
       return
     }
-    setCopies(deck.id, card.id, copies + 1)
+    setCopies(card.id, copies + 1)
   }
 
-  const renderAction = (card: Card) =>
-    card.type === 'Leader' ? (
-      <Button
-        size='sm'
-        className='w-full'
-        onClick={() => {
-          updateDeck(deck.id, { leaderId: card.id })
-          setSelected(null)
-        }}
-      >
-        ใช้เป็นลีดเดอร์
-      </Button>
-    ) : (
-      <Copies deck={deck} id={card.id} card={card} />
-    )
+  /** The editable part of the deck. An emptied name keeps the saved one. */
+  const content = () => ({
+    name: deck.name.trim() || saved.name,
+    leaderId: deck.leaderId,
+    cards: deck.cards,
+    note: deck.note,
+  })
+
+  const save = () => {
+    updateDeck(saved.id, content())
+    setChanges({})
+    toast.success('บันทึกเด็คแล้ว')
+  }
+
+  const saveAsNew = () => {
+    const { name, ...rest } = content()
+    const deckId = createDeck({
+      ...rest,
+      name: name === saved.name ? `${name} (สำเนา)` : name,
+    })
+    leaving.current = true
+    toast.success('บันทึกเป็นเด็คใหม่แล้ว')
+    void navigate({ to: '/decks/$deckId', params: { deckId } })
+  }
+
+  const clear = () => {
+    const { leaderId, cards } = deck
+    change({ leaderId: null, cards: {} })
+    setHighlight(null)
+    toast('ล้างการ์ดในเด็คแล้ว', {
+      action: { label: 'เลิกทำ', onClick: () => change({ leaderId, cards }) },
+    })
+  }
 
   return (
     <>
       <PageHeader>
-        <div className='flex items-center gap-1'>
-          <p className='truncate font-semibold'>{deck.name}</p>
-          <RenameDeck deck={deck} className='shrink-0' />
-        </div>
-      </PageHeader>
-      <Main fluid className='space-y-4'>
-        <div className='flex flex-wrap items-center gap-2'>
-          <h1 className='me-auto text-xl font-bold tracking-tight'>
-            {deck.leaderId ? 'คลิกการ์ดเพื่อใส่เด็ค' : 'เลือกลีดเดอร์ก่อน'}
-          </h1>
-          <ShareDeck deck={deck} byId={byId} />
-          <DeckListDialog deck={deck} byId={byId} />
-          <Button
-            size='sm'
-            variant='outline'
-            onClick={() => setConfirmDelete(true)}
-          >
-            ลบเด็ค
-          </Button>
-        </div>
-        <CardDataStatus {...cardData} />
-
-        <Tabs
-          defaultValue='cards'
-          className='gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-8'
+        <Link
+          to='/decks'
+          className='inline-flex items-center gap-1 text-sm font-medium hover:underline'
         >
-          <TabsList className='w-full lg:hidden'>
-            <TabsTrigger value='cards'>การ์ด</TabsTrigger>
-            <TabsTrigger value='deck'>
-              เด็ค {deckSize(deck)}/{DECK_SIZE}
-            </TabsTrigger>
-          </TabsList>
-          {/* Both panels stay mounted so that wide screens show them together. */}
-          <TabsContent
-            forceMount
-            value='cards'
-            className='max-lg:data-[state=inactive]:hidden'
-          >
-            <CardBrowser
-              // Start with fresh filters when switching between leaders and cards.
-              key={deck.leaderId ? 'cards' : 'leaders'}
-              cards={choices}
-              onOpen={setSelected}
-              onPick={pick}
-              countOf={(card) => deck.cards[card.id] ?? 0}
-              renderAction={renderAction}
-            />
-          </TabsContent>
-          <TabsContent
-            forceMount
-            value='deck'
-            className='max-lg:data-[state=inactive]:hidden'
-          >
-            <DeckPanel deck={deck} byId={byId} onOpen={setSelected} />
-          </TabsContent>
-        </Tabs>
+          <ChevronLeft className='size-4' /> เด็คของฉัน
+        </Link>
+      </PageHeader>
+      <Main
+        fluid
+        className='deck-theme deck-page min-h-[calc(100svh-4rem)] text-foreground'
+      >
+        <h1 className='sr-only'>จัดเด็ค {saved.name}</h1>
+        <div className='@container/builder mx-auto max-w-[1500px] space-y-3'>
+          <CardDataStatus {...cardData} />
+          <Tabs defaultValue='cards' className='gap-4 @4xl/builder:flex-row'>
+            <TabsList className='h-11 w-full rounded-full border bg-card p-1 @4xl/builder:hidden'>
+              {[
+                ['cards', 'การ์ด'],
+                ['deck', `เด็ค · ${deckSize(deck)}`],
+              ].map(([value, text]) => (
+                <TabsTrigger
+                  key={value}
+                  value={value}
+                  className='h-full rounded-full text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground dark:data-[state=active]:bg-primary dark:data-[state=active]:text-primary-foreground'
+                >
+                  {text}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {/* Both panels stay mounted so that wide screens show them together. */}
+            <TabsContent
+              forceMount
+              value='cards'
+              className='@container relative @max-4xl/builder:data-[state=inactive]:hidden @4xl/builder:min-h-[min(82vh,960px)] @4xl/builder:w-[34%] @4xl/builder:flex-none'
+            >
+              <CardPool
+                // Start with fresh filters when switching between leaders and cards.
+                key={deck.leaderId ? 'cards' : 'leaders'}
+                cards={choices}
+                leaderId={deck.leaderId}
+                leader={leader}
+                countOf={(card) => deck.cards[card.id] ?? 0}
+                onPick={pick}
+                onOpen={setSelected}
+              />
+            </TabsContent>
+            <TabsContent
+              forceMount
+              value='deck'
+              className='@container min-w-0 @max-4xl/builder:data-[state=inactive]:hidden'
+            >
+              <div className='relative isolate flex h-full flex-col rounded-2xl border bg-card'>
+                <div
+                  aria-hidden
+                  className='pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-2xl'
+                >
+                  <ShipWheel
+                    strokeWidth={1.25}
+                    className='absolute -end-16 -bottom-16 size-80 opacity-[0.07]'
+                  />
+                </div>
+                <DeckToolbar
+                  deck={deck}
+                  dirty={dirty}
+                  byId={byId}
+                  isLoading={cardData.isLoading}
+                  showStats={showStats}
+                  onShowStats={(show) => {
+                    setShowStats(show)
+                    // Without the numbers there is no way to undo a highlight.
+                    setHighlight(null)
+                  }}
+                  onChange={change}
+                  onClear={clear}
+                  onSave={save}
+                  onSaveAsNew={saveAsNew}
+                  onDelete={() => setConfirmDelete(true)}
+                />
+                {showStats && (
+                  <DeckOverview
+                    rows={knownRows}
+                    averageCost={deckStats(deck, byId).averageCost}
+                    active={highlight}
+                    onSelect={setHighlight}
+                  />
+                )}
+                <div className='flex-1 p-3 pe-6 pb-6'>
+                  <DeckPiles
+                    rows={rows}
+                    leader={leader}
+                    leaderId={deck.leaderId}
+                    highlight={highlight}
+                    onOpen={setSelected}
+                    onCopies={setCopies}
+                    onRemoveLeader={() => change({ leaderId: null })}
+                  >
+                    {rows.length > 0 && (
+                      <ShareDeck deck={deck} byId={byId}>
+                        <button
+                          type='button'
+                          className='flex aspect-[5/7] w-full flex-col items-center justify-center gap-2 rounded-md border border-primary bg-primary/10 text-xs font-semibold text-primary transition-colors outline-none hover:bg-primary/20 focus-visible:ring-2 focus-visible:ring-ring'
+                        >
+                          <Share2 className='size-5' /> แชร์
+                        </button>
+                      </ShareDeck>
+                    )}
+                  </DeckPiles>
+                </div>
+                <div className='space-y-2 border-t p-3'>
+                  <Label
+                    htmlFor='deck-note'
+                    className='text-[13px] font-bold text-muted-foreground'
+                  >
+                    โน้ตเด็ค
+                  </Label>
+                  <Textarea
+                    id='deck-note'
+                    rows={3}
+                    className='bg-background'
+                    placeholder='แผนการเล่น มัลลิแกน หรือแมตช์อัป'
+                    value={deck.note}
+                    onChange={(event) => change({ note: event.target.value })}
+                  />
+                </div>
+              </div>
+            </TabsContent>
+          </Tabs>
+        </div>
       </Main>
       <CardSheet
         card={selected}
         onClose={() => setSelected(null)}
         action={
-          selected && selected.id !== deck.leaderId && renderAction(selected)
+          selected &&
+          selected.id !== deck.leaderId &&
+          (selected.type === 'Leader' ? (
+            <Button
+              size='sm'
+              className='w-full'
+              onClick={() => {
+                change({ leaderId: selected.id })
+                setSelected(null)
+              }}
+            >
+              ใช้เป็นลีดเดอร์
+            </Button>
+          ) : (
+            <Copies
+              card={selected}
+              copies={deck.cards[selected.id] ?? 0}
+              onChange={(copies) => setCopies(selected.id, copies)}
+            />
+          ))
         }
       />
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title='ลบเด็คนี้?'
-        desc={`"${deck.name}" จะหายไปและกู้คืนไม่ได้`}
+        desc={`"${saved.name}" จะหายไปและกู้คืนไม่ได้`}
         cancelBtnText='ยกเลิก'
         confirmText='ลบเด็ค'
         destructive
         handleConfirm={() => {
+          leaving.current = true
           void navigate({ to: '/decks' })
-          deleteDeck(deck.id)
+          deleteDeck(saved.id)
         }}
+      />
+      <ConfirmDialog
+        open={blocker.status === 'blocked'}
+        onOpenChange={(open) => {
+          if (!open) blocker.reset?.()
+        }}
+        title='ยังไม่ได้บันทึกเด็ค'
+        desc='ถ้าออกจากหน้านี้ การแก้ไขล่าสุดจะหายไป'
+        cancelBtnText='อยู่ต่อ'
+        confirmText='ออกโดยไม่บันทึก'
+        destructive
+        handleConfirm={() => blocker.proceed?.()}
       />
     </>
   )
