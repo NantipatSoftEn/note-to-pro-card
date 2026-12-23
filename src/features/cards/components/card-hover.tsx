@@ -1,5 +1,6 @@
 import { type ReactElement } from 'react'
 import { useCollection } from '@/stores/collection-store'
+import { cn } from '@/lib/utils'
 import {
   HoverCard,
   HoverCardContent,
@@ -60,9 +61,12 @@ function ThaiCard({ card }: { card: Card }) {
 /** Shows a large Thai version of the card beside the element under the mouse. */
 export function CardHover({
   card,
+  hidden = false,
   children,
 }: {
   card: Card | undefined
+  /** Keeps it out of sight, for example while the card is being dragged. */
+  hidden?: boolean
   children: ReactElement
 }) {
   if (!card) return children
@@ -83,7 +87,10 @@ export function CardHover({
         sideOffset={12}
         collisionPadding={8}
         // The mouse passes through it to the cards below.
-        className='pointer-events-none w-[min(22rem,calc((100vh-1rem)*63/88))]'
+        className={cn(
+          'pointer-events-none w-[min(22rem,calc((100vh-1rem)*63/88))]',
+          hidden && 'hidden'
+        )}
       >
         <ThaiCard card={card} />
       </HoverCardContent>

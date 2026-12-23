@@ -22,6 +22,22 @@ const cardSchema = z.object({
   updatedAt: z.number().optional(),
 })
 
+const at = { id: z.string(), x: z.number(), y: z.number() }
+const comboSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  cards: z.array(z.object({ ...at, cardId: z.string(), key: z.boolean() })),
+  notes: z.array(z.object({ ...at, text: z.string() })),
+  links: z.array(
+    z.object({
+      id: z.string(),
+      from: z.string(),
+      to: z.string(),
+      text: z.string(),
+    })
+  ),
+})
+
 const backupSchema = z.object({
   app: z.literal('note-to-pro-card'),
   version: z.literal(1),
@@ -37,6 +53,7 @@ const backupSchema = z.object({
       leaderId: z.string().nullable(),
       cards: z.record(z.string(), z.number().int().positive()),
       note: z.string(),
+      combos: z.array(comboSchema).optional(),
       updatedAt: z.number(),
     })
   ),

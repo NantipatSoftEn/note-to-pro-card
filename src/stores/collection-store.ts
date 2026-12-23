@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { type Card } from '@/features/cards/data/card'
+import { type Combo } from '@/features/decks/data/combos'
 
 export type CardNote = {
   text: string
@@ -16,6 +17,8 @@ export type Deck = {
   /** Card number to number of copies. */
   cards: Record<string, number>
   note: string
+  /** Missing in decks that were stored before there were combo boards. */
+  combos?: Combo[]
   updatedAt: number
 }
 

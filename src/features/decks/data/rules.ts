@@ -41,6 +41,7 @@ export function sameDeck(a: Deck, b: Deck): boolean {
     a.name === b.name &&
     a.leaderId === b.leaderId &&
     a.note === b.note &&
+    JSON.stringify(a.combos ?? []) === JSON.stringify(b.combos ?? []) &&
     toDeckList(a) === toDeckList(b)
   )
 }

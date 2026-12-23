@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useCollection } from '@/stores/collection-store'
+import { type Combo, newCombo } from '@/features/decks/data/combos'
 import {
   type SyncedData,
   collectionToRows,
@@ -24,6 +25,7 @@ const deck = (name: string, updatedAt: number) => ({
   leaderId: 'OP01-001',
   cards: { 'OP01-016': 4 },
   note: '',
+  combos: [] as Combo[],
   updatedAt,
 })
 
@@ -41,6 +43,17 @@ describe('sync merge', () => {
       deleted: { notes: { 'OP01-002': 6 }, decks: {}, customCards: {} },
     }
     expect(rowsToCollection(collectionToRows(data))).toEqual(data)
+  })
+
+  it('never loses boards to a deck stored before there were any', () => {
+    const { combos: _, ...old } = deck('Red', 7)
+    const combos = [newCombo('Rush')]
+    const server = { ...empty, decks: [{ ...deck('Red', 7), combos }] }
+    const same = sync({ ...empty, decks: [old] }, server)
+    expect(same.pulled).toBe(true)
+    expect(same.data.decks[0].combos).toEqual(combos)
+    const edited = sync({ ...empty, decks: [{ ...old, updatedAt: 9 }] }, server)
+    expect(edited.push.decks[0].combos).toEqual(combos)
   })
 
   it('combines items that exist on one side only', () => {
