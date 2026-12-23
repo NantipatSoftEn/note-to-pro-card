@@ -1,28 +1,31 @@
 :root {
   --radius: 0.625rem;
   --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
+  --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
+  --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.42 0.08 205);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.5 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.205 0 0);
+  --chart-2: oklch(0.439 0 0);
+  --chart-3: oklch(0.556 0 0);
+  --chart-4: oklch(0.708 0 0);
+  --chart-5: oklch(0.87 0 0);
+  --deck-success: oklch(0.45 0.12 152);
+  --deck-action-lip: oklch(0.55 0 0);
+  --deck-secondary-lip: oklch(0.82 0 0);
 
   --sidebar: var(--background);
   --sidebar-foreground: var(--foreground);
@@ -35,99 +38,38 @@
 }
 
 .dark {
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.14 0.04 259.21);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.78 0.1 200);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.18 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-}
-
-/* The deck builder, and the menus it opens outside of its page. */
-.deck-theme {
-  --background: #eef4fa;
-  --foreground: #0a1a2e;
-  --card: #fff;
-  --card-foreground: #0a1a2e;
-  --popover: #fff;
-  --popover-foreground: #0a1a2e;
-  --primary: #1e68b8;
-  --primary-foreground: #fff;
-  --secondary: #dfe8f3;
-  --secondary-foreground: #0a1a2e;
-  --muted: #e7eef6;
-  --muted-foreground: #3f556e;
-  --accent: #e7eef6;
-  --accent-foreground: #0a1a2e;
-  --destructive: #b3261e;
-  --border: #0b224024;
-  --input: #74849b;
-  --ring: #1e68b8;
-  --deck-success: #016a2f;
-  --deck-action: #0a1a2e;
-  --deck-action-foreground: #fff4e2;
-  --deck-action-lip: #1b3558;
-  --deck-secondary-lip: #b3c3d7;
-  --deck-glow: #cfe3f766;
-
-  font-family: 'Mona Sans', 'Noto Sans Thai', sans-serif;
-}
-
-.dark .deck-theme,
-.dark.deck-theme {
-  --background: #0a1524;
-  --foreground: #e8f0fa;
-  --card: #101e31;
-  --card-foreground: #e8f0fa;
-  --popover: #15263c;
-  --popover-foreground: #e8f0fa;
-  --primary: #74b0f0;
-  --primary-foreground: #07131f;
-  --secondary: #24374f;
-  --secondary-foreground: #e8f0fa;
-  --muted: #1b2c43;
-  --muted-foreground: #a6b8cd;
-  --accent: #1f334d;
-  --accent-foreground: #e8f0fa;
-  --destructive: #ff9a91;
-  --border: #ffffff24;
-  --input: #6d829c;
-  --ring: #74b0f0;
-  --deck-success: #6fd694;
-  --deck-action: #e8f0fa;
-  --deck-action-foreground: #0a1a2e;
-  --deck-action-lip: #8fa6c0;
-  --deck-secondary-lip: #0c1727;
-  --deck-glow: #1d3a5c66;
-}
-
-.deck-page {
-  background:
-    radial-gradient(900px 520px at 100% -5%, var(--deck-glow), transparent 60%),
-    radial-gradient(800px 600px at -5% 100%, var(--deck-glow), transparent 60%),
-    var(--background);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.922 0 0);
+  --chart-2: oklch(0.708 0 0);
+  --chart-3: oklch(0.556 0 0);
+  --chart-4: oklch(0.439 0 0);
+  --chart-5: oklch(0.371 0 0);
+  --deck-success: oklch(0.79 0.14 152);
+  --deck-action-lip: oklch(0.6 0 0);
+  --deck-secondary-lip: oklch(0.2 0 0);
 }
 
 @theme inline {
-  --font-inter: 'Inter', 'Noto Sans Thai', sans-serif;
-  --font-manrope: 'Manrope', 'Noto Sans Thai', sans-serif;
+  /* One typeface everywhere. It has its own Thai letters. */
+  --font-sans: 'Google Sans', sans-serif;
+  --font-mono: var(--font-sans);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

@@ -58,7 +58,7 @@ export function FacetFilter({
         )}
         <ChevronDown className='size-3.5! opacity-70' />
       </PopoverTrigger>
-      <PopoverContent className='deck-theme w-64 p-0' align='start'>
+      <PopoverContent className='w-64 p-0' align='start'>
         <Command>
           {options.length > 12 && (
             <CommandInput placeholder={`ค้นหา${label}`} />

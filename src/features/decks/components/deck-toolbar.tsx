@@ -61,7 +61,7 @@ function DeckSwitch({ deck, byId }: Pick<DeckToolbarProps, 'deck' | 'byId'>) {
       >
         <SelectValue />
       </SelectTrigger>
-      <SelectContent className='deck-theme'>
+      <SelectContent>
         {decks.map(({ id, name, leaderId }) => {
           const leader = leaderId ? byId.get(leaderId) : undefined
           return (
@@ -101,7 +101,7 @@ function RulesChip({
         {valid ? <Check /> : <TriangleAlert />}
         {valid ? 'พร้อมเล่น' : 'ยังไม่ครบกติกา'}
       </PopoverTrigger>
-      <PopoverContent className='deck-theme w-80'>
+      <PopoverContent className='w-80'>
         <DeckCheck deck={deck} byId={byId} />
       </PopoverContent>
     </Popover>

@@ -56,7 +56,7 @@ export function ShareDeck({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent align='end' className='deck-theme'>
+      <DropdownMenuContent align='end'>
         <DropdownMenuItem onSelect={() => void copyLink()}>
           <Link2 /> คัดลอกลิงก์เด็ค
         </DropdownMenuItem>

@@ -81,7 +81,10 @@ function Pile({
         </button>
         <button
           type='button'
-          className={cn(round, 'hover:bg-primary')}
+          className={cn(
+            round,
+            'hover:bg-primary hover:text-primary-foreground'
+          )}
           aria-label={`เพิ่ม ${name}`}
           disabled={copies >= maxCopies(card)}
           onClick={() => onCopies(id, copies + 1)}

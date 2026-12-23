@@ -20,7 +20,7 @@ function ThaiCard({ card }: { card: Card }) {
     <div className='relative overflow-hidden rounded-xl shadow-2xl'>
       <CardFace card={card} fullSize className='rounded-xl' />
       {/* Grows upwards from the bottom of the printed effect. */}
-      <div className='absolute inset-x-[5%] bottom-[17%] flex max-h-[80%] min-h-[25%] flex-col rounded-lg border-2 border-[#2f5fa8] bg-white/95 text-[13px] leading-[1.55] text-neutral-950'>
+      <div className='absolute inset-x-[5%] bottom-[17%] flex max-h-[80%] min-h-[25%] flex-col rounded-lg border-2 border-neutral-900 bg-white/95 text-[13px] leading-[1.55] text-neutral-950'>
         <div className='space-y-0.5 overflow-hidden px-2.5 pt-2'>
           {ownThai ? (
             <p className='whitespace-pre-wrap'>{ownThai}</p>
@@ -28,7 +28,7 @@ function ThaiCard({ card }: { card: Card }) {
             <EffectText effect={card.effect} />
           )}
         </div>
-        <span className='ms-auto mt-auto flex shrink-0 items-center gap-1 rounded-tl-md rounded-br-md bg-[#14213d] px-1.5 text-[11px] font-semibold text-white'>
+        <span className='ms-auto mt-auto flex shrink-0 items-center gap-1 rounded-tl-md rounded-br-md bg-neutral-900 px-1.5 text-[11px] font-semibold text-white'>
           <span
             aria-hidden
             className='size-3 rounded-full bg-[linear-gradient(#d22_0_17%,#fff_17%_33%,#223a8f_33%_67%,#fff_67%_83%,#d22_83%)]'
@@ -48,7 +48,7 @@ function ThaiCard({ card }: { card: Card }) {
           <p className='truncate text-[11px]'>{thaiName(card.name)}</p>
         </div>
         {traits && (
-          <p className='truncate rounded-full border border-white/60 bg-[#14213d] px-3 text-[11px] text-white'>
+          <p className='truncate rounded-full border border-white/60 bg-neutral-900 px-3 text-[11px] text-white'>
             {traits}
           </p>
         )}

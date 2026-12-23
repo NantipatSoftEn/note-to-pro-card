@@ -204,7 +204,7 @@ export function DeckEditor({ saved }: { saved: Deck }) {
       </PageHeader>
       <Main
         fluid
-        className='deck-theme deck-page min-h-[calc(100svh-4rem)] text-foreground'
+        className='min-h-[calc(100svh-4rem)] bg-muted text-foreground dark:bg-background'
       >
         <h1 className='sr-only'>จัดเด็ค {saved.name}</h1>
         <div className='@container/builder mx-auto max-w-[1500px] space-y-3'>

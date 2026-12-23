@@ -61,7 +61,7 @@ export function DeckListDialog({
       }}
     >
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className='deck-theme'>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>นำเข้า / ส่งออกเด็ค</DialogTitle>
           <DialogDescription>
@@ -71,7 +71,7 @@ export function DeckListDialog({
         </DialogHeader>
         <Textarea
           aria-label='รายการเด็ค'
-          className='max-h-80 font-mono text-sm'
+          className='max-h-80 text-sm'
           rows={12}
           value={text}
           onChange={(event) => setText(event.target.value)}
