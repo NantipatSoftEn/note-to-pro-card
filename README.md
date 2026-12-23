@@ -7,6 +7,7 @@
 - **โน้ตของฉัน** รวมโน้ตทุกใบ สำรองและนำเข้าข้อมูลเป็นไฟล์
 - **เด็คของฉัน** จัดเด็ค 50 ใบ ตรวจสี จำนวน และรายการแบน ดูสถิติ และแชร์เป็นลิงก์
   รูป หรือรายการข้อความ
+- **ฝึกปิดเกม** จัดสถานการณ์แล้วลองตีให้ชนะในเทิร์นเดียว ระบบเล่นฝั่งตั้งรับให้
 
 ## Run locally
 
@@ -31,6 +32,9 @@ pnpm run dev
   `effect-thai-phrases.ts`. Wording without a rule stays in English.
 - Thai card names and types are in `src/features/cards/data/thai`. A name that is
   not there shows in English only.
+- The lethal page (`src/features/lethal`) runs the core battle rules and plays the
+  defender. Card effects other than keywords and simple power counters are carried
+  out by the player with buttons.
 - The banned list is `BAN_LIST` in `src/features/decks/data/rules.ts`. Update it
   when the official list changes.
 - Pictures load from oplaytcg.com and are not copied. A user's own photo is shown

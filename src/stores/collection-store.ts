@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { type Card } from '@/features/cards/data/card'
 import { type Combo } from '@/features/decks/data/combos'
+import { type Puzzle } from '@/features/lethal/data/puzzle'
 
 export type CardNote = {
   text: string
@@ -26,10 +27,14 @@ export type CollectionData = {
   notes: Record<string, CardNote>
   customCards: Card[]
   decks: Deck[]
+  puzzles: Puzzle[]
 }
 
 /** When each deleted item was deleted, so that a sync can pass it on. */
-export type Deletions = Record<'notes' | 'customCards' | 'decks', Times>
+export type Deletions = Record<
+  'notes' | 'customCards' | 'decks' | 'puzzles',
+  Times
+>
 type Times = Record<string, number>
 
 type CollectionState = CollectionData & {
@@ -43,6 +48,9 @@ type CollectionState = CollectionData & {
   updateDeck: (deckId: string, change: Partial<Omit<Deck, 'id'>>) => void
   setCopies: (deckId: string, cardId: string, copies: number) => void
   deleteDeck: (deckId: string) => void
+  /** Adds the puzzle, or replaces the one with the same id. */
+  savePuzzle: (puzzle: Puzzle) => void
+  deletePuzzle: (puzzleId: string) => void
   /** Adds imported data. An imported item replaces one with the same id. */
   merge: (data: CollectionData) => void
   /** Replaces everything with the result of a sync. */
@@ -55,7 +63,8 @@ const emptyCollection = {
   notes: {},
   customCards: [],
   decks: [],
-  deleted: { notes: {}, customCards: {}, decks: {} },
+  puzzles: [],
+  deleted: { notes: {}, customCards: {}, decks: {}, puzzles: {} },
 }
 
 function without<T>(record: Record<string, T>, id: string) {
@@ -158,6 +167,24 @@ export const useCollection = create<CollectionState>()(
           deleted: markDeleted(state, 'decks', deckId),
         })),
 
+      savePuzzle: (puzzle) =>
+        set((state) => {
+          const saved = { ...puzzle, updatedAt: Date.now() }
+          return {
+            puzzles: state.puzzles.some(({ id }) => id === puzzle.id)
+              ? state.puzzles.map((item) =>
+                  item.id === puzzle.id ? saved : item
+                )
+              : [saved, ...state.puzzles],
+          }
+        }),
+
+      deletePuzzle: (puzzleId) =>
+        set((state) => ({
+          puzzles: state.puzzles.filter(({ id }) => id !== puzzleId),
+          deleted: markDeleted(state, 'puzzles', puzzleId),
+        })),
+
       merge: (data) =>
         set((state) => {
           const { deleted } = state
@@ -165,6 +192,7 @@ export const useCollection = create<CollectionState>()(
             new Map(items.map((item) => [item.id, item.updatedAt]))
           const cardTimes = times(state.customCards)
           const deckTimes = times(state.decks)
+          const puzzleTimes = times(state.puzzles)
           const notes = Object.entries(data.notes).map(([id, note]) => [
             id,
             asNewest(note, state.notes[id]?.updatedAt ?? deleted.notes[id]),
@@ -186,6 +214,15 @@ export const useCollection = create<CollectionState>()(
                 asNewest(deck, deckTimes.get(deck.id) ?? deleted.decks[deck.id])
               )
             ),
+            puzzles: mergeById(
+              state.puzzles,
+              data.puzzles.map((puzzle) =>
+                asNewest(
+                  puzzle,
+                  puzzleTimes.get(puzzle.id) ?? deleted.puzzles[puzzle.id]
+                )
+              )
+            ),
           }
         }),
 
@@ -198,6 +235,18 @@ export const useCollection = create<CollectionState>()(
             : { owner: userId }
         ),
     }),
-    { name: 'note-to-pro-card', version: 1 }
+    {
+      name: 'note-to-pro-card',
+      version: 2,
+      migrate: (stored) => {
+        // Version 1 had no puzzles.
+        const state = stored as CollectionState
+        return {
+          ...state,
+          puzzles: state.puzzles ?? [],
+          deleted: { ...emptyCollection.deleted, ...state.deleted },
+        }
+      },
+    }
   )
 )

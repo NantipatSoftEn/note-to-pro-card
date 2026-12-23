@@ -27,6 +27,7 @@ import { Route as AuthenticatedTasksIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
 import { Route as AuthenticatedNotesIndexRouteImport } from './routes/_authenticated/notes/index'
 import { Route as AuthenticatedMembersIndexRouteImport } from './routes/_authenticated/members/index'
+import { Route as AuthenticatedLethalIndexRouteImport } from './routes/_authenticated/lethal/index'
 import { Route as AuthenticatedHelpCenterIndexRouteImport } from './routes/_authenticated/help-center/index'
 import { Route as AuthenticatedDecksIndexRouteImport } from './routes/_authenticated/decks/index'
 import { Route as AuthenticatedChatsIndexRouteImport } from './routes/_authenticated/chats/index'
@@ -36,9 +37,12 @@ import { Route as AuthenticatedSettingsNotificationsRouteImport } from './routes
 import { Route as AuthenticatedSettingsDisplayRouteImport } from './routes/_authenticated/settings/display'
 import { Route as AuthenticatedSettingsAppearanceRouteImport } from './routes/_authenticated/settings/appearance'
 import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
+import { Route as AuthenticatedLethalSharedRouteImport } from './routes/_authenticated/lethal/shared'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
 import { Route as AuthenticatedDecksSharedRouteImport } from './routes/_authenticated/decks/shared'
 import { Route as AuthenticatedDecksDeckIdRouteImport } from './routes/_authenticated/decks/$deckId'
+import { Route as AuthenticatedLethalPuzzleIdIndexRouteImport } from './routes/_authenticated/lethal/$puzzleId/index'
+import { Route as AuthenticatedLethalPuzzleIdEditRouteImport } from './routes/_authenticated/lethal/$puzzleId/edit'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -132,6 +136,12 @@ const AuthenticatedMembersIndexRoute =
     path: '/members/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedLethalIndexRoute =
+  AuthenticatedLethalIndexRouteImport.update({
+    id: '/lethal/',
+    path: '/lethal/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHelpCenterIndexRoute =
   AuthenticatedHelpCenterIndexRouteImport.update({
     id: '/help-center/',
@@ -182,6 +192,12 @@ const AuthenticatedSettingsAccountRoute =
     path: '/account',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedLethalSharedRoute =
+  AuthenticatedLethalSharedRouteImport.update({
+    id: '/lethal/shared',
+    path: '/lethal/shared',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedErrorsErrorRoute =
   AuthenticatedErrorsErrorRouteImport.update({
     id: '/errors/$error',
@@ -198,6 +214,18 @@ const AuthenticatedDecksDeckIdRoute =
   AuthenticatedDecksDeckIdRouteImport.update({
     id: '/decks/$deckId',
     path: '/decks/$deckId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedLethalPuzzleIdIndexRoute =
+  AuthenticatedLethalPuzzleIdIndexRouteImport.update({
+    id: '/lethal/$puzzleId/',
+    path: '/lethal/$puzzleId/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedLethalPuzzleIdEditRoute =
+  AuthenticatedLethalPuzzleIdEditRouteImport.update({
+    id: '/lethal/$puzzleId/edit',
+    path: '/lethal/$puzzleId/edit',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 
@@ -217,6 +245,7 @@ export interface FileRoutesByFullPath {
   '/decks/$deckId': typeof AuthenticatedDecksDeckIdRoute
   '/decks/shared': typeof AuthenticatedDecksSharedRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
+  '/lethal/shared': typeof AuthenticatedLethalSharedRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/settings/display': typeof AuthenticatedSettingsDisplayRoute
@@ -226,11 +255,14 @@ export interface FileRoutesByFullPath {
   '/chats/': typeof AuthenticatedChatsIndexRoute
   '/decks/': typeof AuthenticatedDecksIndexRoute
   '/help-center/': typeof AuthenticatedHelpCenterIndexRoute
+  '/lethal/': typeof AuthenticatedLethalIndexRoute
   '/members/': typeof AuthenticatedMembersIndexRoute
   '/notes/': typeof AuthenticatedNotesIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/tasks/': typeof AuthenticatedTasksIndexRoute
   '/users/': typeof AuthenticatedUsersIndexRoute
+  '/lethal/$puzzleId/edit': typeof AuthenticatedLethalPuzzleIdEditRoute
+  '/lethal/$puzzleId/': typeof AuthenticatedLethalPuzzleIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/forgot-password': typeof authForgotPasswordRoute
@@ -247,6 +279,7 @@ export interface FileRoutesByTo {
   '/decks/$deckId': typeof AuthenticatedDecksDeckIdRoute
   '/decks/shared': typeof AuthenticatedDecksSharedRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
+  '/lethal/shared': typeof AuthenticatedLethalSharedRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/settings/display': typeof AuthenticatedSettingsDisplayRoute
@@ -256,11 +289,14 @@ export interface FileRoutesByTo {
   '/chats': typeof AuthenticatedChatsIndexRoute
   '/decks': typeof AuthenticatedDecksIndexRoute
   '/help-center': typeof AuthenticatedHelpCenterIndexRoute
+  '/lethal': typeof AuthenticatedLethalIndexRoute
   '/members': typeof AuthenticatedMembersIndexRoute
   '/notes': typeof AuthenticatedNotesIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/tasks': typeof AuthenticatedTasksIndexRoute
   '/users': typeof AuthenticatedUsersIndexRoute
+  '/lethal/$puzzleId/edit': typeof AuthenticatedLethalPuzzleIdEditRoute
+  '/lethal/$puzzleId': typeof AuthenticatedLethalPuzzleIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -280,6 +316,7 @@ export interface FileRoutesById {
   '/_authenticated/decks/$deckId': typeof AuthenticatedDecksDeckIdRoute
   '/_authenticated/decks/shared': typeof AuthenticatedDecksSharedRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
+  '/_authenticated/lethal/shared': typeof AuthenticatedLethalSharedRoute
   '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/_authenticated/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/_authenticated/settings/display': typeof AuthenticatedSettingsDisplayRoute
@@ -289,11 +326,14 @@ export interface FileRoutesById {
   '/_authenticated/chats/': typeof AuthenticatedChatsIndexRoute
   '/_authenticated/decks/': typeof AuthenticatedDecksIndexRoute
   '/_authenticated/help-center/': typeof AuthenticatedHelpCenterIndexRoute
+  '/_authenticated/lethal/': typeof AuthenticatedLethalIndexRoute
   '/_authenticated/members/': typeof AuthenticatedMembersIndexRoute
   '/_authenticated/notes/': typeof AuthenticatedNotesIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/tasks/': typeof AuthenticatedTasksIndexRoute
   '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
+  '/_authenticated/lethal/$puzzleId/edit': typeof AuthenticatedLethalPuzzleIdEditRoute
+  '/_authenticated/lethal/$puzzleId/': typeof AuthenticatedLethalPuzzleIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -313,6 +353,7 @@ export interface FileRouteTypes {
     | '/decks/$deckId'
     | '/decks/shared'
     | '/errors/$error'
+    | '/lethal/shared'
     | '/settings/account'
     | '/settings/appearance'
     | '/settings/display'
@@ -322,11 +363,14 @@ export interface FileRouteTypes {
     | '/chats/'
     | '/decks/'
     | '/help-center/'
+    | '/lethal/'
     | '/members/'
     | '/notes/'
     | '/settings/'
     | '/tasks/'
     | '/users/'
+    | '/lethal/$puzzleId/edit'
+    | '/lethal/$puzzleId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/forgot-password'
@@ -343,6 +387,7 @@ export interface FileRouteTypes {
     | '/decks/$deckId'
     | '/decks/shared'
     | '/errors/$error'
+    | '/lethal/shared'
     | '/settings/account'
     | '/settings/appearance'
     | '/settings/display'
@@ -352,11 +397,14 @@ export interface FileRouteTypes {
     | '/chats'
     | '/decks'
     | '/help-center'
+    | '/lethal'
     | '/members'
     | '/notes'
     | '/settings'
     | '/tasks'
     | '/users'
+    | '/lethal/$puzzleId/edit'
+    | '/lethal/$puzzleId'
   id:
     | '__root__'
     | '/_authenticated'
@@ -375,6 +423,7 @@ export interface FileRouteTypes {
     | '/_authenticated/decks/$deckId'
     | '/_authenticated/decks/shared'
     | '/_authenticated/errors/$error'
+    | '/_authenticated/lethal/shared'
     | '/_authenticated/settings/account'
     | '/_authenticated/settings/appearance'
     | '/_authenticated/settings/display'
@@ -384,11 +433,14 @@ export interface FileRouteTypes {
     | '/_authenticated/chats/'
     | '/_authenticated/decks/'
     | '/_authenticated/help-center/'
+    | '/_authenticated/lethal/'
     | '/_authenticated/members/'
     | '/_authenticated/notes/'
     | '/_authenticated/settings/'
     | '/_authenticated/tasks/'
     | '/_authenticated/users/'
+    | '/_authenticated/lethal/$puzzleId/edit'
+    | '/_authenticated/lethal/$puzzleId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -533,6 +585,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMembersIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/lethal/': {
+      id: '/_authenticated/lethal/'
+      path: '/lethal'
+      fullPath: '/lethal/'
+      preLoaderRoute: typeof AuthenticatedLethalIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/help-center/': {
       id: '/_authenticated/help-center/'
       path: '/help-center'
@@ -596,6 +655,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsAccountRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/lethal/shared': {
+      id: '/_authenticated/lethal/shared'
+      path: '/lethal/shared'
+      fullPath: '/lethal/shared'
+      preLoaderRoute: typeof AuthenticatedLethalSharedRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/errors/$error': {
       id: '/_authenticated/errors/$error'
       path: '/errors/$error'
@@ -615,6 +681,20 @@ declare module '@tanstack/react-router' {
       path: '/decks/$deckId'
       fullPath: '/decks/$deckId'
       preLoaderRoute: typeof AuthenticatedDecksDeckIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/lethal/$puzzleId/': {
+      id: '/_authenticated/lethal/$puzzleId/'
+      path: '/lethal/$puzzleId'
+      fullPath: '/lethal/$puzzleId/'
+      preLoaderRoute: typeof AuthenticatedLethalPuzzleIdIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/lethal/$puzzleId/edit': {
+      id: '/_authenticated/lethal/$puzzleId/edit'
+      path: '/lethal/$puzzleId/edit'
+      fullPath: '/lethal/$puzzleId/edit'
+      preLoaderRoute: typeof AuthenticatedLethalPuzzleIdEditRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
   }
@@ -649,15 +729,19 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDecksDeckIdRoute: typeof AuthenticatedDecksDeckIdRoute
   AuthenticatedDecksSharedRoute: typeof AuthenticatedDecksSharedRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
+  AuthenticatedLethalSharedRoute: typeof AuthenticatedLethalSharedRoute
   AuthenticatedAppsIndexRoute: typeof AuthenticatedAppsIndexRoute
   AuthenticatedCardsIndexRoute: typeof AuthenticatedCardsIndexRoute
   AuthenticatedChatsIndexRoute: typeof AuthenticatedChatsIndexRoute
   AuthenticatedDecksIndexRoute: typeof AuthenticatedDecksIndexRoute
   AuthenticatedHelpCenterIndexRoute: typeof AuthenticatedHelpCenterIndexRoute
+  AuthenticatedLethalIndexRoute: typeof AuthenticatedLethalIndexRoute
   AuthenticatedMembersIndexRoute: typeof AuthenticatedMembersIndexRoute
   AuthenticatedNotesIndexRoute: typeof AuthenticatedNotesIndexRoute
   AuthenticatedTasksIndexRoute: typeof AuthenticatedTasksIndexRoute
   AuthenticatedUsersIndexRoute: typeof AuthenticatedUsersIndexRoute
+  AuthenticatedLethalPuzzleIdEditRoute: typeof AuthenticatedLethalPuzzleIdEditRoute
+  AuthenticatedLethalPuzzleIdIndexRoute: typeof AuthenticatedLethalPuzzleIdIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -666,15 +750,19 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDecksDeckIdRoute: AuthenticatedDecksDeckIdRoute,
   AuthenticatedDecksSharedRoute: AuthenticatedDecksSharedRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
+  AuthenticatedLethalSharedRoute: AuthenticatedLethalSharedRoute,
   AuthenticatedAppsIndexRoute: AuthenticatedAppsIndexRoute,
   AuthenticatedCardsIndexRoute: AuthenticatedCardsIndexRoute,
   AuthenticatedChatsIndexRoute: AuthenticatedChatsIndexRoute,
   AuthenticatedDecksIndexRoute: AuthenticatedDecksIndexRoute,
   AuthenticatedHelpCenterIndexRoute: AuthenticatedHelpCenterIndexRoute,
+  AuthenticatedLethalIndexRoute: AuthenticatedLethalIndexRoute,
   AuthenticatedMembersIndexRoute: AuthenticatedMembersIndexRoute,
   AuthenticatedNotesIndexRoute: AuthenticatedNotesIndexRoute,
   AuthenticatedTasksIndexRoute: AuthenticatedTasksIndexRoute,
   AuthenticatedUsersIndexRoute: AuthenticatedUsersIndexRoute,
+  AuthenticatedLethalPuzzleIdEditRoute: AuthenticatedLethalPuzzleIdEditRoute,
+  AuthenticatedLethalPuzzleIdIndexRoute: AuthenticatedLethalPuzzleIdIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

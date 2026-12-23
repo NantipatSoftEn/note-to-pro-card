@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useCollection } from '@/stores/collection-store'
 import { type Combo, newCombo } from '@/features/decks/data/combos'
+import { newPuzzle } from '@/features/lethal/data/puzzle'
 import {
   type SyncedData,
   collectionToRows,
@@ -12,7 +13,8 @@ const empty: SyncedData = {
   notes: {},
   decks: [],
   customCards: [],
-  deleted: { notes: {}, decks: {}, customCards: {} },
+  puzzles: [],
+  deleted: { notes: {}, decks: {}, customCards: {}, puzzles: {} },
 }
 const note = (text: string, updatedAt: number) => ({
   text,
@@ -40,7 +42,8 @@ describe('sync merge', () => {
       ...empty,
       notes: { 'OP01-016': note('a', 5) },
       decks: [deck('Red', 7)],
-      deleted: { notes: { 'OP01-002': 6 }, decks: {}, customCards: {} },
+      puzzles: [{ ...newPuzzle('Lethal'), updatedAt: 8 }],
+      deleted: { ...empty.deleted, notes: { 'OP01-002': 6 } },
     }
     expect(rowsToCollection(collectionToRows(data))).toEqual(data)
   })
@@ -104,17 +107,23 @@ describe('collection store', () => {
   it('remembers deletions', () => {
     const id = store().createDeck()
     store().deleteDeck(id)
+    const puzzle = newPuzzle('Lethal')
+    store().savePuzzle(puzzle)
+    store().savePuzzle({ ...puzzle, name: 'Renamed' })
+    expect(store().puzzles.map(({ name }) => name)).toEqual(['Renamed'])
+    store().deletePuzzle(puzzle.id)
     store().saveNote('A', { text: 'x', thai: '' })
     store().saveNote('A', { text: '', thai: '' })
     expect(store().deleted.decks[id]).toBeGreaterThan(0)
     expect(store().deleted.notes['A']).toBeGreaterThan(0)
+    expect(store().deleted.puzzles[puzzle.id]).toBeGreaterThan(0)
   })
 
   it('brings a deleted note back from a backup', () => {
     useCollection.setState({
       deleted: { ...empty.deleted, notes: { A: 100 } },
     })
-    store().merge({ notes: { A: note('x', 1) }, decks: [], customCards: [] })
+    store().merge({ ...empty, notes: { A: note('x', 1) } })
     const { data } = sync(store(), {
       ...empty,
       deleted: { ...empty.deleted, notes: { A: 100 } },

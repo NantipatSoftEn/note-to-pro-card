@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { type CollectionData } from '@/stores/collection-store'
 import { CARD_COLORS, CARD_TYPES } from '@/features/cards/data/card'
 import { idbEntries, idbSet } from '@/features/cards/lib/idb'
+import { puzzleSchema } from '@/features/lethal/data/puzzle'
 
 const cardSchema = z.object({
   id: z.string(),
@@ -57,6 +58,8 @@ const backupSchema = z.object({
       updatedAt: z.number(),
     })
   ),
+  /** Missing in backups from before there were puzzles. */
+  puzzles: z.array(puzzleSchema).default([]),
   photos: z.record(z.string(), z.string().startsWith('data:image/')),
 })
 
@@ -64,6 +67,7 @@ export async function createBackup({
   notes,
   customCards,
   decks,
+  puzzles,
 }: CollectionData): Promise<string> {
   const photos = Object.fromEntries(await idbEntries<string>('photos'))
   return JSON.stringify({
@@ -72,16 +76,15 @@ export async function createBackup({
     notes,
     customCards,
     decks,
+    puzzles,
     photos,
   })
 }
 
 /** Restores the photos and returns the rest of the backup for the store. */
 export async function readBackup(json: string): Promise<CollectionData> {
-  const { photos, notes, customCards, decks } = backupSchema.parse(
-    JSON.parse(json)
-  )
+  const { photos, ...data } = backupSchema.parse(JSON.parse(json))
   for (const [cardId, photo] of Object.entries(photos))
     await idbSet('photos', cardId, photo)
-  return { notes, customCards, decks }
+  return data
 }

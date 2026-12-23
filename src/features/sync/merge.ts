@@ -5,6 +5,7 @@ import {
 } from '@/stores/collection-store'
 import { type Card } from '@/features/cards/data/card'
 import { type Combo } from '@/features/decks/data/combos'
+import { type Puzzle } from '@/features/lethal/data/puzzle'
 
 type RowBase = { id: string; updated_at: string; deleted: boolean }
 type NoteRow = RowBase & { text: string; thai: string }
@@ -17,12 +18,14 @@ type DeckRow = RowBase & {
   combos: Combo[] | null
 }
 type CustomCardRow = RowBase & { data: Card | Record<string, never> }
+type PuzzleRow = RowBase & { data: Puzzle | Record<string, never> }
 
 /** The rows of one account, by table name in the `cards` schema. */
 export type Rows = {
   notes: NoteRow[]
   decks: DeckRow[]
   custom_cards: CustomCardRow[]
+  puzzles: PuzzleRow[]
 }
 
 export type SyncedData = CollectionData & { deleted: Deletions }
@@ -76,6 +79,11 @@ export function collectionToRows(data: SyncedData): Rows {
       data.deleted.customCards,
       (card) => ({ data: card ?? {} })
     ),
+    puzzles: toRows(
+      data.puzzles.map((puzzle): [string, Puzzle] => [puzzle.id, puzzle]),
+      data.deleted.puzzles,
+      (puzzle) => ({ data: puzzle ?? {} })
+    ),
   }
 }
 
@@ -110,10 +118,14 @@ export function rowsToCollection(rows: Rows): SyncedData {
     customCards: rows.custom_cards
       .filter((row) => !row.deleted)
       .map((row) => ({ ...(row.data as Card), updatedAt: timeOf(row) })),
+    puzzles: rows.puzzles
+      .filter((row) => !row.deleted)
+      .map((row) => ({ ...(row.data as Puzzle), updatedAt: timeOf(row) })),
     deleted: {
       notes: deletionsIn(rows.notes),
       decks: deletionsIn(rows.decks),
       customCards: deletionsIn(rows.custom_cards),
+      puzzles: deletionsIn(rows.puzzles),
     },
   }
 }
@@ -160,18 +172,22 @@ export function mergeRows(local: Rows, remote: Rows) {
   const notes = mergeTable(local.notes, remote.notes)
   const decks = mergeTable(rows, remote.decks)
   const cards = mergeTable(local.custom_cards, remote.custom_cards)
+  const puzzles = mergeTable(local.puzzles, remote.puzzles)
   return {
     merged: {
       notes: notes.merged,
       decks: decks.merged,
       custom_cards: cards.merged,
+      puzzles: puzzles.merged,
     } satisfies Rows,
     push: {
       notes: notes.push,
       decks: decks.push,
       custom_cards: cards.push,
+      puzzles: puzzles.push,
     } satisfies Rows,
     /** Whether the server had anything new for this device. */
-    pulled: notes.pulled || decks.pulled || cards.pulled || filled,
+    pulled:
+      notes.pulled || decks.pulled || cards.pulled || puzzles.pulled || filled,
   }
 }

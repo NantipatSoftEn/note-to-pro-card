@@ -9,11 +9,12 @@ import {
   rowsToCollection,
 } from './merge'
 
-const TABLES = ['notes', 'decks', 'custom_cards'] as const
+const TABLES = ['notes', 'decks', 'custom_cards', 'puzzles'] as const
 const COLUMNS = {
   notes: 'id,text,thai,updated_at,deleted',
   decks: 'id,name,leader_id,cards,note,combos,updated_at,deleted',
   custom_cards: 'id,data,updated_at,deleted',
+  puzzles: 'id,data,updated_at,deleted',
 }
 
 type SyncState = {
@@ -27,8 +28,10 @@ async function pull(from: CardsClient): Promise<Rows> {
     readAll((first, last) =>
       from.from(table).select(COLUMNS[table]).order('id').range(first, last)
     )
-  const [notes, decks, custom_cards] = await Promise.all(TABLES.map(readTable))
-  return { notes, decks, custom_cards } as Rows
+  const [notes, decks, custom_cards, puzzles] = await Promise.all(
+    TABLES.map(readTable)
+  )
+  return { notes, decks, custom_cards, puzzles } as Rows
 }
 
 async function syncOnce(target: CardsClient) {
@@ -91,7 +94,8 @@ export function startSync(userId: string): () => void {
     if (
       state.notes === before.notes &&
       state.decks === before.decks &&
-      state.customCards === before.customCards
+      state.customCards === before.customCards &&
+      state.puzzles === before.puzzles
     )
       return
     clearTimeout(timer)

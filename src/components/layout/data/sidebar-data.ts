@@ -3,6 +3,7 @@ import {
   NotebookPen,
   Palette,
   SquareLibrary,
+  Swords,
   Users,
 } from 'lucide-react'
 import { useSession } from '@/features/account/session'
@@ -16,6 +17,7 @@ const sidebarData: SidebarData = {
         { title: 'คลังการ์ด', url: '/cards', icon: SquareLibrary },
         { title: 'โน้ตของฉัน', url: '/notes', icon: NotebookPen },
         { title: 'เด็คของฉัน', url: '/decks', icon: Layers },
+        { title: 'ฝึกปิดเกม', url: '/lethal', icon: Swords },
       ],
     },
     {
