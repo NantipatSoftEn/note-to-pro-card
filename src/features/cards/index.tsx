@@ -26,7 +26,7 @@ export function Cards() {
         <CardDataStatus {...cardData} />
         <CardBrowser showOverview cards={cardData.cards} onOpen={setSelected} />
         <footer className='border-t pt-4 text-xs leading-relaxed text-muted-foreground'>
-          รูปการ์ดจาก oplaytcg.com เอฟเฟกต์จาก{' '}
+          รูปการ์ดและเอฟเฟกต์จาก{' '}
           <a
             className='underline'
             href='https://optcgapi.com'

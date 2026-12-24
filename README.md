@@ -37,10 +37,12 @@ pnpm run dev
   out by the player with buttons.
 - The banned list is `BAN_LIST` in `src/features/decks/data/rules.ts`. Update it
   when the official list changes.
-- Pictures load from oplaytcg.com and are not copied. A user's own photo is shown
-  instead when there is one, and a text card when there is no picture. This is an
-  unofficial fan project and is not affiliated with Bandai or the ONE PIECE rights
-  holders.
+- Pictures are in the public `card-pictures` bucket in Supabase Storage, one
+  `<card number>.webp` per card, copied from optcgapi.com. A few cards that are not
+  there still link to oplaytcg.com, which refuses requests from the deployed site.
+  A user's own photo is shown instead when there is one, and a text card when there
+  is no picture. This is an unofficial fan project and is not affiliated with
+  Bandai or the ONE PIECE rights holders.
 
 ## Setup
 
