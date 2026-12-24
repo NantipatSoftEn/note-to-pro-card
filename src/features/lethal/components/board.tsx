@@ -1,7 +1,9 @@
-import { type ReactNode } from 'react'
+import { type CSSProperties, type ReactNode } from 'react'
+import { Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { CardFace } from '@/features/cards/components/card-face'
 import { CardHover } from '@/features/cards/components/card-hover'
+import { type CardColor } from '@/features/cards/data/card'
 import { type Cards, hasKeyword, powerOf } from '../data/card-rules'
 import { type Game, pieceName } from '../data/game'
 import {
@@ -12,90 +14,7 @@ import {
   ZONE_LIMIT,
   zoneLabel,
 } from '../data/puzzle'
-
-const FIELD: Zone[] = ['leader', 'characters', 'stage']
-
-function PieceButton({
-  piece,
-  owner,
-  zone,
-  cards,
-  selected,
-  target,
-  fighting,
-  onClick,
-}: {
-  piece: Piece
-  owner: Owner
-  zone: Zone
-  cards: Cards
-  selected: boolean
-  target: boolean
-  fighting: boolean
-  onClick: () => void
-}) {
-  const card = cards.get(piece.cardId)
-  const onField = FIELD.includes(zone)
-  const rested = onField && piece.rested
-  const showsPower = onField && zone !== 'stage'
-  const label = [
-    pieceName(piece, cards),
-    `${zoneLabel[zone]}${ownerLabel[owner]}`,
-    showsPower && `พลัง ${powerOf(piece, cards, owner)}`,
-    rested && 'นอนอยู่',
-    target && 'เป็นเป้าได้',
-  ]
-    .filter(Boolean)
-    .join(' ')
-  return (
-    <CardHover card={card}>
-      <button
-        type='button'
-        aria-label={label}
-        aria-pressed={selected}
-        onClick={onClick}
-        className={cn(
-          'relative grid h-20 shrink-0 place-items-center rounded-md outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring sm:h-28',
-          rested ? 'w-20 sm:w-28' : 'aspect-[63/88]'
-        )}
-      >
-        <span
-          className={cn(
-            'block aspect-[63/88] h-full overflow-hidden rounded-md transition-transform motion-reduce:transition-none',
-            rested && 'rotate-90 opacity-70',
-            selected && 'ring-3 ring-foreground',
-            fighting && 'ring-3 ring-amber-500',
-            target &&
-              'animate-pulse ring-3 ring-red-600 motion-reduce:animate-none'
-          )}
-        >
-          {card ? (
-            <CardFace card={card} className='rounded-md' />
-          ) : (
-            <span className='grid h-full place-items-center rounded-md border border-dashed bg-muted p-1 text-center text-[10px] wrap-anywhere text-muted-foreground'>
-              {piece.cardId || '?'}
-            </span>
-          )}
-        </span>
-        {showsPower && (
-          <span className='absolute bottom-0.5 rounded bg-black/85 px-1 text-[11px] leading-4 font-bold text-white tabular-nums'>
-            {powerOf(piece, cards, owner)}
-          </span>
-        )}
-        {piece.don > 0 && (
-          <span className='absolute -top-1 -right-1 rounded-full bg-red-700 px-1.5 text-[11px] leading-5 font-bold text-white'>
-            +{piece.don}
-          </span>
-        )}
-        {onField && hasKeyword(piece, cards, 'blocker') && (
-          <span className='absolute top-0.5 left-0.5 rounded bg-[#c2510a] px-1 text-[10px] leading-4 font-semibold text-white'>
-            Blocker
-          </span>
-        )}
-      </button>
-    </CardHover>
-  )
-}
+import { CardBack, DonCard } from './mat-art'
 
 export type BoardProps = {
   sides: Pick<Game, Owner>
@@ -106,117 +25,571 @@ export type BoardProps = {
   /** Ids of the pieces that are in a battle. */
   fighting?: string[]
   onPiece: (id: string) => void
-  /** When given, the names of the zones are buttons. */
-  onZone?: (owner: Owner, zone: Zone) => void
-  activeZone?: { owner: Owner; zone: Zone }
-  /** The DON!! cards of each side. */
-  renderDon: (owner: Owner) => ReactNode
+  /** When given, empty places are buttons that add a card. */
+  onSlot?: (owner: Owner, zone: Zone) => void
+  /** What a tap on a side's cost area does, when it does something. */
+  don?: Partial<Record<Owner, { active: boolean; onClick: () => void }>>
+  /** Said beside our name. */
+  hint?: ReactNode
+  /** Lies over the middle of the table. */
+  children?: ReactNode
 }
 
-/** Both sides of the table, the opponent on top. */
-export function Board(props: BoardProps) {
-  const zone = (owner: Owner, name: Zone, className?: string) => (
-    <ZoneRow {...props} owner={owner} zone={name} className={className} />
-  )
-  const field = (owner: Owner) => (
-    <div className='flex flex-wrap gap-2'>
-      {zone(owner, 'leader')}
-      {zone(owner, 'characters', 'grow')}
-      {zone(owner, 'stage')}
-    </div>
-  )
-  const reserve = (owner: Owner) => (
-    <div className='flex flex-wrap gap-2'>
-      {zone(owner, 'life')}
-      {zone(owner, 'hand', 'grow')}
-      {zone(owner, 'trash')}
-    </div>
-  )
-  return (
-    <div className='space-y-3'>
-      <section aria-label={ownerLabel.foe} className='space-y-2'>
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <h2 className='font-semibold'>{ownerLabel.foe}</h2>
-          {props.renderDon('foe')}
-        </div>
-        {reserve('foe')}
-        {field('foe')}
-      </section>
-      <hr className='border-t-2 border-dashed' />
-      <section aria-label={ownerLabel.me} className='space-y-2'>
-        {field('me')}
-        {reserve('me')}
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <h2 className='font-semibold'>{ownerLabel.me}</h2>
-          {props.renderDon('me')}
-        </div>
-      </section>
-    </div>
-  )
+/** The strong colours of the playmats, which differ from the card labels. */
+const MAT_COLORS: Record<CardColor, string> = {
+  Red: '#ef4444',
+  Green: '#22c55e',
+  Blue: '#3b82f6',
+  Purple: '#a855f7',
+  Black: '#57534e',
+  Yellow: '#eab308',
+}
+const NO_COLOR = '#94a3b8'
+
+const alpha = (color: string, percent: number) =>
+  `color-mix(in srgb, ${color} ${percent}%, transparent)`
+
+/** The mat fades from the Leader's first colour to its last. */
+function matStyle(colors: CardColor[], isTurn: boolean): CSSProperties {
+  const first = colors[0] ? MAT_COLORS[colors[0]] : NO_COLOR
+  const last = colors.length ? MAT_COLORS[colors[colors.length - 1]] : NO_COLOR
+  const corner = (color: string, at: string) =>
+    `radial-gradient(115% 90% at ${at}, ${alpha(color, 55)} 0%, ${alpha(color, 25)} 38%, transparent 75%)`
+  return {
+    background: [
+      corner(first, '0% 0%'),
+      corner(last, '100% 100%'),
+      'linear-gradient(160deg, var(--mat-felt-1), var(--mat-felt-2))',
+    ].join(', '),
+    borderColor: isTurn ? first : alpha(first, 50),
+    boxShadow: [
+      isTurn
+        ? `0 0 0 1px ${first}, 0 0 12px ${alpha(first, 45)}`
+        : `0 0 0 1px ${alpha(last, 20)}`,
+      'inset 0 2px 26px rgb(0 0 0 / 0.3)',
+    ].join(', '),
+  }
 }
 
-function ZoneRow({
-  sides,
-  cards,
-  selected,
-  targets = [],
-  fighting = [],
-  onPiece,
-  onZone,
-  activeZone,
-  owner,
-  zone,
-  className,
-}: BoardProps & { owner: Owner; zone: Zone; className?: string }) {
-  const pieces = sides[owner][zone]
-  const active = activeZone?.owner === owner && activeZone.zone === zone
-  const name = `${zoneLabel[zone]} ${pieces.length}${
-    zone === 'characters' ? `/${ZONE_LIMIT[zone]}` : ''
-  }`
-  // While playing, the trash and an empty stage only take up room.
-  if (!onZone && pieces.length === 0 && (zone === 'stage' || zone === 'trash'))
-    return null
-  const isTrash = zone === 'trash'
+const FIELD: Zone[] = ['leader', 'characters', 'stage']
+// Sizes follow the height of a card on the mat: --cf is 150 of the unit --u.
+const SLOT = 'h-(--cf) aspect-[63/88] shrink-0'
+const SMALL_TEXT = 'text-[max(9px,calc(11*var(--u)))] leading-none'
+const ZONE_NAME = cn(SMALL_TEXT, 'font-semibold text-(--mat-text)')
+const COUNT =
+  'rounded-md bg-black/85 px-1.5 py-0.5 text-[max(10px,calc(14*var(--u)))] leading-none font-bold text-white tabular-nums'
+
+/** A sunken place on the mat. */
+function Well({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        'min-w-0 rounded-lg border bg-muted/40 p-1.5',
-        active && 'border-foreground ring-1 ring-foreground',
+        'relative flex shrink-0 items-center justify-center rounded-md border border-(--mat-line) bg-black/15 p-[calc(8*var(--u))] shadow-[inset_0_1px_8px_rgb(0_0_0/0.35)]',
         className
       )}
-    >
-      {onZone ? (
-        <button
-          type='button'
-          aria-pressed={active}
-          aria-label={`เลือกช่อง${zoneLabel[zone]}${ownerLabel[owner]}`}
-          className='mb-1 flex min-h-8 w-full items-center rounded px-1 text-start text-xs font-medium hover:bg-accent'
-          onClick={() => onZone(owner, zone)}
-        >
-          + {name}
-        </button>
-      ) : (
-        <p className='mb-1 px-1 text-xs text-muted-foreground'>{name}</p>
+      {...props}
+    />
+  )
+}
+
+function EmptySlot({
+  owner,
+  zone,
+  onSlot,
+  className,
+}: {
+  owner: Owner
+  zone: Zone
+  onSlot: BoardProps['onSlot']
+  className?: string
+}) {
+  const look = cn(
+    'grid place-items-center overflow-hidden rounded-[6px] border border-dashed border-(--mat-text)/70 text-center',
+    ZONE_NAME,
+    className
+  )
+  if (!onSlot) return <div className={look}>{zoneLabel[zone]}</div>
+  return (
+    <button
+      type='button'
+      aria-label={`ใส่${zoneLabel[zone]}${ownerLabel[owner]}`}
+      className={cn(
+        look,
+        'content-center gap-1 outline-none hover:border-solid hover:bg-white/30 focus-visible:ring-2 focus-visible:ring-ring'
       )}
-      <div
+      onClick={() => onSlot(owner, zone)}
+    >
+      <Plus className='size-[max(14px,calc(22*var(--u)))]' />
+      <span className='max-@3xl/table:sr-only'>{zoneLabel[zone]}</span>
+    </button>
+  )
+}
+
+type PieceProps = Pick<
+  BoardProps,
+  'cards' | 'selected' | 'targets' | 'fighting' | 'onPiece'
+> & {
+  piece: Piece
+  owner: Owner
+  zone: Zone
+  /** Lies on its side, as Life cards do. */
+  sideways?: boolean
+  className?: string
+  style?: CSSProperties
+}
+
+function PieceButton({
+  piece,
+  owner,
+  zone,
+  cards,
+  selected,
+  targets,
+  fighting,
+  onPiece,
+  sideways = false,
+  className,
+  style,
+}: PieceProps) {
+  const card = cards.get(piece.cardId)
+  const onField = FIELD.includes(zone)
+  const rested = onField && piece.rested
+  const showsPower = onField && zone !== 'stage'
+  const isTarget = targets?.includes(piece.id)
+  const isSelected = selected === piece.id
+  const label = [
+    pieceName(piece, cards),
+    `${zoneLabel[zone]}${ownerLabel[owner]}`,
+    showsPower && `พลัง ${powerOf(piece, cards, owner)}`,
+    rested && 'นอนอยู่',
+    isTarget && 'เป็นเป้าได้',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return (
+    <CardHover card={card} hidden={isSelected}>
+      <button
+        type='button'
+        data-piece={piece.id}
+        aria-label={label}
+        aria-pressed={isSelected}
+        onClick={() => onPiece(piece.id)}
+        style={style}
         className={cn(
-          'flex min-h-20 flex-wrap gap-1.5 sm:min-h-28',
-          isTrash && 'max-w-48 flex-nowrap overflow-x-auto'
+          'relative grid scroll-mb-[52svh] place-items-center rounded-[6px] outline-offset-2 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-ring',
+          className
         )}
       >
-        {pieces.map((piece) => (
-          <PieceButton
-            key={piece.id}
-            piece={piece}
-            owner={owner}
-            zone={zone}
-            cards={cards}
-            selected={selected === piece.id}
-            target={targets.includes(piece.id)}
-            fighting={fighting.includes(piece.id)}
-            onClick={() => onPiece(piece.id)}
+        <span
+          className={cn(
+            'relative block aspect-[63/88] overflow-hidden rounded-[6px] border border-black/40 shadow-md transition motion-reduce:transition-none',
+            // Out of the flow, because it is taller than the place it lies in.
+            sideways
+              ? 'absolute top-1/2 left-1/2 h-(--cf) -translate-1/2 rotate-90'
+              : 'h-full',
+            rested && 'scale-90 rotate-90 brightness-75',
+            isSelected && 'ring-3 ring-foreground',
+            fighting?.includes(piece.id) && 'ring-3 ring-amber-500',
+            isTarget &&
+              'animate-pulse ring-3 ring-red-600 motion-reduce:animate-none'
+          )}
+        >
+          {card ? (
+            <CardFace card={card} className='h-full rounded-none border-0' />
+          ) : (
+            <span className='grid h-full place-items-center bg-muted p-1 text-center text-[10px] wrap-anywhere text-muted-foreground'>
+              {piece.cardId || '?'}
+            </span>
+          )}
+        </span>
+        {showsPower && (
+          <span className={cn(COUNT, 'absolute bottom-0.5 z-10 px-1')}>
+            {powerOf(piece, cards, owner)}
+          </span>
+        )}
+        {piece.don > 0 && (
+          <span className='absolute -top-1.5 -right-1.5 z-10 flex items-center rounded-full bg-white pe-1.5 text-[max(10px,calc(14*var(--u)))] leading-none font-bold text-black shadow ring-1 ring-amber-500'>
+            <DonCard className='h-[max(14px,calc(24*var(--u)))] w-auto' />+
+            {piece.don}
+          </span>
+        )}
+        {onField && hasKeyword(piece, cards, 'blocker') && (
+          <span
+            className={cn(
+              SMALL_TEXT,
+              'absolute top-[18%] left-0 z-10 rounded-r bg-[#c2510a] px-1 py-0.5 font-bold text-white shadow'
+            )}
+          >
+            Blocker
+          </span>
+        )}
+      </button>
+    </CardHover>
+  )
+}
+
+/** DON!! cards of a side: the active ones stand, the rested ones lie. */
+function CostArea({
+  sides,
+  owner,
+  don,
+}: Pick<BoardProps, 'sides' | 'don'> & { owner: Owner }) {
+  const side = sides[owner]
+  const action = don?.[owner]
+  const label = `DON!! ${ownerLabel[owner]} พร้อมใช้ ${side.don} นอน ${side.restedDon}`
+  const content = (
+    <>
+      <span className='flex h-[calc(84*var(--u))] max-w-full min-w-0 justify-center'>
+        {Array.from({ length: side.don + side.restedDon }, (_, i) => (
+          <span
+            key={i}
+            // Shrinks when there are many, so that the cards overlap.
+            className='min-w-0 shrink basis-[calc(66*var(--u))] last:shrink-0'
+          >
+            <DonCard
+              className={cn(
+                'w-[calc(60*var(--u))] shadow-sm transition-transform motion-reduce:transition-none',
+                i >= side.don && 'rotate-90 brightness-50 grayscale'
+              )}
+            />
+          </span>
+        ))}
+      </span>
+      <span className='absolute bottom-1 left-1.5 z-10 flex items-center gap-1 rounded-full bg-background/90 px-2 py-1 text-[max(10px,calc(13*var(--u)))] leading-none font-bold tabular-nums shadow'>
+        <DonCard className='h-3.5 w-auto' />
+        {side.don}
+        <DonCard className='ms-1 h-3.5 w-auto rotate-90 opacity-50 grayscale' />
+        {side.restedDon}
+      </span>
+    </>
+  )
+  // The cards stay clear of the count at the left.
+  const inner = 'ps-[max(68px,calc(96*var(--u)))]'
+  const look = 'h-full min-w-0 flex-1'
+  if (!action)
+    return (
+      <Well role='img' aria-label={label} className={cn(look, inner)}>
+        {content}
+      </Well>
+    )
+  return (
+    <Well
+      className={cn(look, 'p-0', action.active && 'ring-3 ring-foreground')}
+    >
+      <button
+        type='button'
+        data-piece={`don-${owner}`}
+        aria-label={label}
+        aria-pressed={action.active}
+        className={cn(
+          'relative flex h-full w-full min-w-0 scroll-mb-[52svh] items-center justify-center rounded-md p-[calc(8*var(--u))] outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-ring',
+          inner
+        )}
+        onClick={action.onClick}
+      >
+        {content}
+      </button>
+    </Well>
+  )
+}
+
+/** Room for the strips of the Life cards below the top one, in units. */
+const LIFE_ROOM = 122
+
+function Mat({ owner, ...board }: BoardProps & { owner: Owner }) {
+  const { sides, cards, onSlot } = board
+  const side = sides[owner]
+  const isFoe = owner === 'foe'
+  const leader = side.leader[0]
+  const piece = (item: Piece, zone: Zone, className = SLOT) => (
+    <PieceButton
+      key={item.id}
+      {...board}
+      piece={item}
+      owner={owner}
+      zone={zone}
+      className={className}
+    />
+  )
+  const single = (zone: 'leader' | 'stage') => (
+    <Well role='group' aria-label={zoneLabel[zone] + ownerLabel[owner]}>
+      {side[zone][0] ? (
+        piece(side[zone][0], zone)
+      ) : (
+        <EmptySlot owner={owner} zone={zone} onSlot={onSlot} className={SLOT} />
+      )}
+    </Well>
+  )
+  const small = 'h-[calc(var(--cf)*0.62)] aspect-[63/88]'
+  const topTrash = side.trash[side.trash.length - 1]
+  const trash = (
+    <Well role='group' aria-label={`แทรช${ownerLabel[owner]}`}>
+      {topTrash ? (
+        <>
+          {piece(topTrash, 'trash', small)}
+          <span
+            className={cn(
+              COUNT,
+              'pointer-events-none absolute right-1 bottom-1'
+            )}
+          >
+            {side.trash.length}
+          </span>
+          {onSlot && <AddMore owner={owner} zone='trash' onSlot={onSlot} />}
+        </>
+      ) : (
+        <EmptySlot
+          owner={owner}
+          zone='trash'
+          onSlot={onSlot}
+          className={small}
+        />
+      )}
+    </Well>
+  )
+  const empty = ZONE_LIMIT.characters - side.characters.length
+  const characters = (
+    <Well
+      role='group'
+      aria-label={`ตัวละคร${ownerLabel[owner]}`}
+      className={cn(
+        'w-full gap-[calc(19*var(--u))] px-[calc(12*var(--u))]',
+        isFoe && 'flex-row-reverse'
+      )}
+    >
+      {side.characters.map((item) => piece(item, 'characters'))}
+      {Array.from({ length: Math.max(empty, 0) }, (_, i) => (
+        <EmptySlot
+          key={i}
+          owner={owner}
+          zone='characters'
+          onSlot={onSlot}
+          className={SLOT}
+        />
+      ))}
+    </Well>
+  )
+  const deck = (
+    <Well aria-hidden>
+      <div className={cn('relative', SLOT)}>
+        {[6, 4, 2].map((offset) => (
+          <div
+            key={offset}
+            className='absolute inset-0 rounded-[6px] border border-black/55 bg-neutral-800'
+            style={{
+              transform: `translate(calc(${offset / 2.6} * var(--u)), calc(${offset} * var(--u)))`,
+            }}
           />
         ))}
+        <CardBack className='relative rounded-[6px] shadow-md' />
+      </div>
+    </Well>
+  )
+  const costRow = (
+    <div className='flex items-stretch gap-[calc(8*var(--u))]'>
+      {isFoe && trash}
+      <CostArea {...board} owner={owner} />
+      {!isFoe && trash}
+    </div>
+  )
+  const middleRow = (
+    <div
+      className={cn(
+        'flex items-center gap-[calc(8*var(--u))]',
+        isFoe ? 'ps-[8%]' : 'flex-row-reverse pe-[8%]'
+      )}
+    >
+      {deck}
+      {single('stage')}
+      <div className='w-[6%]' />
+      {single('leader')}
+    </div>
+  )
+  const donDeck = (
+    <Well aria-hidden className='p-[calc(6*var(--u))]'>
+      <DonCard
+        back
+        className='h-[calc(var(--cf)*0.84)] w-auto rounded-[6px] shadow-md'
+      />
+    </Well>
+  )
+  const strip = Math.min(30, LIFE_ROOM / Math.max(side.life.length - 1, 1))
+  const life = (
+    <div
+      role='group'
+      aria-label={`ไลฟ์${ownerLabel[owner]}`}
+      className='flex w-full flex-col items-center gap-[calc(6*var(--u))] rounded-md border border-rose-500/40 bg-rose-500/15 py-[calc(8*var(--u))]'
+    >
+      {onSlot ? (
+        <button
+          type='button'
+          aria-label={`ใส่ไลฟ์${ownerLabel[owner]}`}
+          className={cn(
+            ZONE_NAME,
+            'flex min-h-6 items-center gap-1 rounded bg-white/40 px-2 font-bold text-(--mat-life) outline-none hover:bg-white/70 focus-visible:ring-2 focus-visible:ring-ring dark:bg-black/30'
+          )}
+          onClick={() => onSlot(owner, 'life')}
+        >
+          <Plus className='size-3' /> ไลฟ์ · {side.life.length}
+        </button>
+      ) : (
+        <span className={cn(ZONE_NAME, 'font-bold text-(--mat-life)')}>
+          ไลฟ์ · {side.life.length}
+        </span>
+      )}
+      <div className='flex min-h-[calc(var(--cf)*0.716)] flex-col items-center'>
+        {side.life.map((item, i) => (
+          <PieceButton
+            key={item.id}
+            {...board}
+            piece={item}
+            owner={owner}
+            zone='life'
+            sideways
+            className='h-[calc(var(--cf)*0.716)] w-(--cf)'
+            // The top card lies over the others.
+            style={{
+              zIndex: side.life.length - i,
+              marginTop:
+                i === 0 ? 0 : `calc(${strip} * var(--u) - var(--cf) * 0.716)`,
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  )
+  const edge = (
+    <div className='flex w-[calc(180*var(--u))] shrink-0 flex-col items-center justify-between gap-[calc(6*var(--u))]'>
+      {isFoe ? donDeck : life}
+      {isFoe ? life : donDeck}
+    </div>
+  )
+  return (
+    <section
+      aria-label={ownerLabel[owner]}
+      className='flex w-[calc(948*var(--u))] gap-[calc(8*var(--u))] rounded-xl border p-[calc(4*var(--u))]'
+      style={matStyle(cards.get(leader?.cardId ?? '')?.colors ?? [], !isFoe)}
+    >
+      {!isFoe && edge}
+      <div className='flex min-w-0 flex-1 flex-col justify-between gap-[calc(4*var(--u))]'>
+        {isFoe ? costRow : characters}
+        {middleRow}
+        {isFoe ? characters : costRow}
+      </div>
+      {isFoe && edge}
+    </section>
+  )
+}
+
+function AddMore({
+  owner,
+  zone,
+  onSlot,
+}: {
+  owner: Owner
+  zone: Zone
+  onSlot: NonNullable<BoardProps['onSlot']>
+}) {
+  return (
+    <button
+      type='button'
+      aria-label={`ใส่${zoneLabel[zone]}${ownerLabel[owner]}`}
+      className='absolute top-0.5 left-0.5 z-20 grid size-6 place-items-center rounded-full bg-background shadow outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring'
+      onClick={() => onSlot(owner, zone)}
+    >
+      <Plus className='size-3.5' />
+    </button>
+  )
+}
+
+const HAND_ROW = 6
+
+/** A hand beside its mat, in rows of cards that overlap. */
+function Hand({ owner, ...board }: BoardProps & { owner: Owner }) {
+  const { hand } = board.sides[owner]
+  const rows = Array.from(
+    { length: Math.ceil(hand.length / HAND_ROW) },
+    (_, i) => hand.slice(i * HAND_ROW, (i + 1) * HAND_ROW)
+  )
+  return (
+    <section
+      aria-label={`มือ${ownerLabel[owner]}`}
+      className='flex w-full flex-col items-center gap-1.5'
+    >
+      <div className='flex items-center gap-1.5'>
+        <span className={COUNT}>มือ {hand.length}</span>
+        {board.onSlot && (
+          <button
+            type='button'
+            aria-label={`ใส่มือ${ownerLabel[owner]}`}
+            className='flex h-7 items-center gap-1 rounded-md border px-2 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring'
+            onClick={() => board.onSlot?.(owner, 'hand')}
+          >
+            <Plus className='size-3' /> ใส่การ์ด
+          </button>
+        )}
+      </div>
+      {rows.map((row, i) => (
+        <div key={i} className='flex w-full justify-center px-1'>
+          {row.map((piece, j) => (
+            <div
+              key={piece.id}
+              className={cn(
+                'min-w-0 basis-[calc(112*var(--u))] hover:z-10',
+                j === row.length - 1 ? 'shrink-0' : 'shrink'
+              )}
+            >
+              <PieceButton
+                {...board}
+                piece={piece}
+                owner={owner}
+                zone='hand'
+                className={cn(
+                  SLOT,
+                  'transition-transform hover:-translate-y-1.5 motion-reduce:transition-none',
+                  board.selected === piece.id && 'z-10 -translate-y-1.5'
+                )}
+              />
+            </div>
+          ))}
+        </div>
+      ))}
+    </section>
+  )
+}
+
+function NameTag({ owner, children }: { owner: Owner; children?: ReactNode }) {
+  return (
+    <div className='flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-lg bg-black/75 px-2.5 py-1 text-xs font-bold text-white shadow'>
+      <h2>{ownerLabel[owner]}</h2>
+      {children}
+    </div>
+  )
+}
+
+/** The table: two playmats, the opponent's on top, with the hands beside. */
+export function Board(props: BoardProps) {
+  const { hint, children } = props
+  return (
+    <div className='@container/table'>
+      <div className='relative grid justify-center justify-items-center gap-x-[calc(12*var(--u))] gap-y-2 [--cf:15.7cqw] [--u:calc(var(--cf)/150)] @3xl/table:grid-cols-[calc(345*var(--u))_auto_calc(345*var(--u))] @3xl/table:[--cf:min(8.9cqw,calc((100svh-12rem)/6.2))]'>
+        <div className='justify-self-start @3xl/table:justify-self-end'>
+          <NameTag owner='foe' />
+        </div>
+        <div className='w-full @3xl/table:col-start-3 @3xl/table:row-start-1'>
+          <Hand {...props} owner='foe' />
+        </div>
+        <div className='@3xl/table:col-start-2 @3xl/table:row-start-1'>
+          <Mat {...props} owner='foe' />
+        </div>
+        <div className='@3xl/table:col-start-2'>
+          <Mat {...props} owner='me' />
+        </div>
+        <div className='flex w-full flex-col justify-between gap-2 @3xl/table:col-start-1 @3xl/table:row-start-2 @3xl/table:items-end'>
+          <NameTag owner='me'>{hint}</NameTag>
+          <Hand {...props} owner='me' />
+        </div>
+        {children}
       </div>
     </div>
   )

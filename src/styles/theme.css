@@ -1,4 +1,9 @@
 :root {
+  --mat-felt-1: #e6edf5;
+  --mat-felt-2: #d9e3ee;
+  --mat-line: rgb(11 34 64 / 0.14);
+  --mat-text: #44566b;
+  --mat-life: #aa1b55;
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -38,6 +43,11 @@
 }
 
 .dark {
+  --mat-felt-1: #20252c;
+  --mat-felt-2: #171b20;
+  --mat-line: rgb(255 255 255 / 0.16);
+  --mat-text: #b9c5d3;
+  --mat-life: #ff9dbf;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.18 0 0);
