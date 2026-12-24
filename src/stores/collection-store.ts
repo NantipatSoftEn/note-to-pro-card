@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { type Card } from '@/features/cards/data/card'
 import { type Combo } from '@/features/decks/data/combos'
+import { type Matchup } from '@/features/decks/data/matchups'
 import { type Puzzle } from '@/features/lethal/data/puzzle'
 
 export type CardNote = {
@@ -20,6 +21,8 @@ export type Deck = {
   note: string
   /** Missing in decks that were stored before there were combo boards. */
   combos?: Combo[]
+  /** Missing in decks that were stored before there were matchups. */
+  matchups?: Matchup[]
   updatedAt: number
 }
 

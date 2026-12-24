@@ -1,38 +1,45 @@
 import { useState } from 'react'
-import { cn } from '@/lib/utils'
 import { CardFace } from '@/features/cards/components/card-face'
 import { CardHover } from '@/features/cards/components/card-hover'
 import { type Card } from '@/features/cards/data/card'
-import { type deckRows } from '../data/rules'
 
 /** What a dragged card carries to the board: its card number. */
 export const CARD_DRAG = 'application/x-card-id'
+/** The same for a card of the opponent. */
+export const FOE_DRAG = 'application/x-foe-card-id'
 
-/** The deck's own cards, to drag onto the board or place with a tap. */
+/** A card to choose, with its copies when it is in the deck. */
+export type TrayCard = {
+  id: string
+  card: Card | undefined
+  copies?: number
+}
+
+/** Cards to drag onto the board or place with a tap. */
 export function ComboTray({
-  leader,
-  rows,
+  label,
+  empty,
+  cards,
+  foe = false,
   onPlace,
   className,
 }: {
-  leader: Card | undefined
-  rows: ReturnType<typeof deckRows>
+  label: string
+  /** Shown when there are no cards. */
+  empty: string
+  cards: TrayCard[]
+  /** Whether these are the opponent's cards. */
+  foe?: boolean
   onPlace: (cardId: string) => void
   className?: string
 }) {
   const [dragging, setDragging] = useState(false)
-  const cards = [
-    ...(leader ? [{ id: leader.id, card: leader, copies: 1 }] : []),
-    ...rows,
-  ]
   if (cards.length === 0)
     return (
-      <p className='p-6 text-center text-sm text-muted-foreground'>
-        ใส่การ์ดในเด็คก่อน แล้วค่อยมาจัดคอมโบ
-      </p>
+      <p className='p-6 text-center text-sm text-muted-foreground'>{empty}</p>
     )
   return (
-    <ul aria-label='การ์ดในเด็คนี้' className={className}>
+    <ul aria-label={label} className={className}>
       {cards.map(({ id, card, copies }) => (
         <li key={id} className='shrink-0'>
           <CardHover card={card} hidden={dragging}>
@@ -43,7 +50,7 @@ export function ComboTray({
               className='relative block w-full cursor-grab overflow-hidden rounded-lg border bg-muted outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing'
               onClick={() => onPlace(id)}
               onDragStart={(event) => {
-                event.dataTransfer.setData(CARD_DRAG, id)
+                event.dataTransfer.setData(foe ? FOE_DRAG : CARD_DRAG, id)
                 event.dataTransfer.effectAllowed = 'copy'
                 setDragging(true)
               }}
@@ -59,14 +66,11 @@ export function ComboTray({
                   {id}
                 </span>
               )}
-              <span
-                className={cn(
-                  'absolute end-1 bottom-1 rounded-md bg-card px-1.5 text-xs leading-5 font-bold tabular-nums shadow',
-                  id === leader?.id && 'hidden'
-                )}
-              >
-                ×{copies}
-              </span>
+              {copies !== undefined && (
+                <span className='absolute end-1 bottom-1 rounded-md bg-card px-1.5 text-xs leading-5 font-bold tabular-nums shadow'>
+                  ×{copies}
+                </span>
+              )}
             </button>
           </CardHover>
         </li>

@@ -6,6 +6,8 @@ export type ComboCard = {
   y: number
   /** A key card of this combo. The others support it. */
   key: boolean
+  /** The opponent's card, on the board of a matchup. */
+  foe?: boolean
 }
 export type ComboNote = { id: string; text: string; x: number; y: number }
 /** An arrow from one card on the board to another, by their ids. */
@@ -39,11 +41,23 @@ export const newCombo = (name: string): Combo => ({
   links: [],
 })
 
-export const addCard = (combo: Combo, cardId: string, at: Point): Combo => ({
+export const addCard = (
+  combo: Combo,
+  cardId: string,
+  at: Point,
+  foe = false
+): Combo => ({
   ...combo,
   cards: [
     ...combo.cards,
-    { id: crypto.randomUUID(), cardId, x: at.x, y: at.y, key: false },
+    {
+      id: crypto.randomUUID(),
+      cardId,
+      x: at.x,
+      y: at.y,
+      key: false,
+      ...(foe && { foe }),
+    },
   ],
 })
 

@@ -5,6 +5,7 @@ import {
 } from '@/stores/collection-store'
 import { type Card } from '@/features/cards/data/card'
 import { type Combo } from '@/features/decks/data/combos'
+import { type Matchup } from '@/features/decks/data/matchups'
 import { type Puzzle } from '@/features/lethal/data/puzzle'
 
 type RowBase = { id: string; updated_at: string; deleted: boolean }
@@ -16,6 +17,8 @@ type DeckRow = RowBase & {
   note: string
   /** Null when this device stored the deck before there were combo boards. */
   combos: Combo[] | null
+  /** Null in the same way. */
+  matchups: Matchup[] | null
 }
 type CustomCardRow = RowBase & { data: Card | Record<string, never> }
 type PuzzleRow = RowBase & { data: Puzzle | Record<string, never> }
@@ -72,6 +75,7 @@ export function collectionToRows(data: SyncedData): Rows {
         cards: deck?.cards ?? {},
         note: deck?.note ?? '',
         combos: deck ? (deck.combos ?? null) : [],
+        matchups: deck ? (deck.matchups ?? null) : [],
       })
     ),
     custom_cards: toRows(
@@ -113,6 +117,7 @@ export function rowsToCollection(rows: Rows): SyncedData {
         cards: row.cards,
         note: row.note,
         combos: row.combos ?? [],
+        matchups: row.matchups ?? [],
         updatedAt: timeOf(row),
       })),
     customCards: rows.custom_cards
@@ -154,21 +159,25 @@ function mergeTable<R extends RowBase>(local: R[], remote: R[]) {
   }
 }
 
-/** Takes the server's boards for decks from before this device knew of them. */
-function fillCombos(local: DeckRow[], remote: DeckRow[]) {
+/** Takes the server's boards and matchups for decks from before this device knew of them. */
+function fillMissing(local: DeckRow[], remote: DeckRow[]) {
   const remoteById = new Map(remote.map((row) => [row.id, row]))
   let filled = false
   const rows = local.map((row) => {
-    if (row.combos) return row
-    const combos = remoteById.get(row.id)?.combos ?? []
-    filled ||= combos.length > 0
-    return { ...row, combos }
+    if (row.combos && row.matchups) return row
+    const other = remoteById.get(row.id)
+    const combos = row.combos ?? other?.combos ?? []
+    const matchups = row.matchups ?? other?.matchups ?? []
+    filled ||=
+      (!row.combos && combos.length > 0) ||
+      (!row.matchups && matchups.length > 0)
+    return { ...row, combos, matchups }
   })
   return { rows, filled }
 }
 
 export function mergeRows(local: Rows, remote: Rows) {
-  const { rows, filled } = fillCombos(local.decks, remote.decks)
+  const { rows, filled } = fillMissing(local.decks, remote.decks)
   const notes = mergeTable(local.notes, remote.notes)
   const decks = mergeTable(rows, remote.decks)
   const cards = mergeTable(local.custom_cards, remote.custom_cards)
