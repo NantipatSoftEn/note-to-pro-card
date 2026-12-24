@@ -43,7 +43,12 @@ export type BoardProps = {
 }
 
 /** The board as its parts see it, with what a drag now points at. */
-type TableProps = BoardProps & { drops: string[]; over: string | null }
+type TableProps = BoardProps & {
+  drops: string[]
+  over: string | null
+  /** Whether a dragged card has left its place. */
+  dragging: boolean
+}
 
 const DROP = 'outline-3 outline-emerald-500'
 const OVER = 'outline-6 outline-emerald-500 brightness-110'
@@ -157,6 +162,7 @@ type PieceProps = Pick<
 > & {
   drops: string[]
   over: string | null
+  dragging: boolean
   piece: Piece
   owner: Owner
   zone: Zone
@@ -177,6 +183,7 @@ function PieceButton({
   onPiece,
   drops,
   over,
+  dragging,
   sideways = false,
   className,
   style,
@@ -199,10 +206,7 @@ function PieceButton({
     .filter(Boolean)
     .join(' ')
   return (
-    <CardHover
-      card={card}
-      hidden={isSelected || isFighting || drops.length > 0}
-    >
+    <CardHover card={card} hidden={isSelected || isFighting || dragging}>
       <button
         type='button'
         data-piece={piece.id}
@@ -646,6 +650,7 @@ export function Board(board: BoardProps) {
     ...board,
     drops: drag?.drops ?? NO_DROPS,
     over: drag?.over ?? null,
+    dragging: drag?.moved ?? false,
     ...(drag && isAttack && { targets: drag.drops }),
   }
   return (

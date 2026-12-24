@@ -12,6 +12,8 @@ export type Drag = {
   /** The middle of the source, and where the pointer is now. */
   from: { x: number; y: number }
   at: { x: number; y: number }
+  /** False while a finger only rests on the source. */
+  moved: boolean
   /** Names of the places that take it, and the one under the pointer. */
   drops: string[]
   over: string | null
@@ -83,8 +85,17 @@ export function useDrag(actions: DragActions | undefined) {
       x: rect.left + rect.width / 2,
       y: rect.top + rect.height / 2,
     }
+    const distance = (x: number, y: number) =>
+      Math.hypot(x - start.x, y - start.y)
     const show = (x: number, y: number) =>
-      setDrag({ source, from, at: { x, y }, drops, over: dropAt(x, y, drops) })
+      setDrag((drag) => ({
+        source,
+        from,
+        at: { x, y },
+        moved: drag?.moved || distance(x, y) >= SLOP,
+        drops,
+        over: dropAt(x, y, drops),
+      }))
     const begin = () => {
       isDragging.current = true
       actions.onStart()
@@ -110,7 +121,7 @@ export function useDrag(actions: DragActions | undefined) {
     }: globalThis.PointerEvent) => {
       if (pointerId !== event.pointerId) return
       if (!isDragging.current) {
-        if (Math.hypot(x - start.x, y - start.y) < SLOP) return
+        if (distance(x, y) < SLOP) return
         if (isTouch) return end()
         begin()
       }
