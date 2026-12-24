@@ -4,7 +4,13 @@ import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 import { useSession } from '@/features/account/session'
 import { Members } from '.'
-import { addMember, fetchMembers, removeMember } from './members-api'
+import {
+  addMember,
+  EmailTakenError,
+  fetchMembers,
+  removeMember,
+  resetPassword,
+} from './members-api'
 
 vi.mock('@/features/cards/components/page-header', () => ({
   PageHeader: () => null,
@@ -14,6 +20,7 @@ vi.mock(import('./members-api'), async (original) => ({
   fetchMembers: vi.fn(),
   addMember: vi.fn(),
   removeMember: vi.fn(),
+  resetPassword: vi.fn(),
 }))
 
 const page = () =>
@@ -50,9 +57,33 @@ describe('Members', () => {
     expect(vi.mocked(addMember).mock.calls[0][0]).toBe('new@example.com')
   })
 
+  it('says so when the address has an account in the other app', async () => {
+    vi.mocked(addMember).mockRejectedValue(new EmailTakenError())
+    const { getByRole } = await page()
+    await userEvent.fill(getByRole('textbox'), 'taken@example.com')
+    await userEvent.click(getByRole('button', { name: 'เพิ่มอีเมล' }))
+    await expect.element(getByRole('alert')).toHaveTextContent('ใช้อีเมลอื่น')
+  })
+
+  it('resets the password of a member after a confirmation', async () => {
+    const { getByRole } = await page()
+    await userEvent.click(
+      getByRole('button', { name: 'รีเซ็ตรหัสผ่านของ friend@example.com' })
+    )
+    expect(resetPassword).not.toHaveBeenCalled()
+    await userEvent.click(getByRole('button', { name: 'รีเซ็ต', exact: true }))
+    await vi.waitFor(() =>
+      expect(vi.mocked(resetPassword).mock.calls[0][0]).toBe(
+        'friend@example.com'
+      )
+    )
+  })
+
   it('removes a member after a confirmation, but never the owner', async () => {
     const { getByRole } = await page()
-    await userEvent.click(getByRole('button', { name: /friend@example.com/ }))
+    await userEvent.click(
+      getByRole('button', { name: 'ลบ friend@example.com' })
+    )
     expect(removeMember).not.toHaveBeenCalled()
     await userEvent.click(getByRole('button', { name: 'ลบอีเมล' }))
     await vi.waitFor(() =>

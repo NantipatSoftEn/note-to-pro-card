@@ -1,20 +1,19 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { PasswordInput } from '@/components/password-input'
 import { startSync } from '@/features/sync/sync'
 import {
+  authProblem,
   checkMember,
   endSession,
-  signInWithGoogle,
+  signIn,
   useSession,
   watchSession,
 } from './session'
-
-// Read once, before the Supabase client clears the address.
-const returnedWithError = /[#&?]error=/.test(
-  window.location.hash + window.location.search
-)
 
 function Screen({ children }: { children: ReactNode }) {
   return (
@@ -28,16 +27,23 @@ function Screen({ children }: { children: ReactNode }) {
 }
 
 function SignInScreen() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(returnedWithError)
+  const [problem, setProblem] = useState<string | null>(null)
 
-  const signIn = async () => {
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
     setBusy(true)
-    setFailed(false)
+    setProblem(null)
     try {
-      await signInWithGoogle()
-    } catch {
-      setFailed(true)
+      await signIn(email.trim(), password)
+    } catch (error) {
+      setProblem(
+        authProblem(error, {
+          invalid_credentials: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
+        }) ?? 'เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง'
+      )
       setBusy(false)
     }
   }
@@ -47,14 +53,43 @@ function SignInScreen() {
       <p className='text-sm text-muted-foreground'>
         เข้าสู่ระบบเพื่อดูคลังการ์ด โน้ต และเด็คของคุณ
       </p>
-      <Button className='w-full' disabled={busy} onClick={() => void signIn()}>
-        {busy ? 'กำลังไปที่ Google' : 'เข้าสู่ระบบด้วย Google'}
-      </Button>
-      {failed && (
-        <p role='alert' className='text-sm text-destructive'>
-          เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง
-        </p>
-      )}
+      <form
+        className='space-y-4 text-start'
+        onSubmit={(event) => void submit(event)}
+      >
+        <div className='space-y-2'>
+          <Label htmlFor='email'>อีเมล</Label>
+          <Input
+            id='email'
+            type='email'
+            autoComplete='username'
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </div>
+        <div className='space-y-2'>
+          <Label htmlFor='password'>รหัสผ่าน</Label>
+          <PasswordInput
+            id='password'
+            autoComplete='current-password'
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </div>
+        {problem && (
+          <p role='alert' className='text-sm text-destructive'>
+            {problem}
+          </p>
+        )}
+        <Button type='submit' className='w-full' disabled={busy}>
+          {busy ? 'กำลังเข้าสู่ระบบ' : 'เข้าสู่ระบบ'}
+        </Button>
+      </form>
+      <p className='text-xs text-muted-foreground'>
+        ลืมรหัสผ่าน ให้เจ้าของเว็บรีเซ็ตให้
+      </p>
     </Screen>
   )
 }

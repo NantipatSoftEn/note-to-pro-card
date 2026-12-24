@@ -18,8 +18,8 @@ pnpm run dev
 
 ## How it works
 
-- The whole site needs a Google sign-in, and only addresses in `cards.members` get
-  in. See [Setup](#setup).
+- The whole site needs a sign-in with email and password, and only addresses in
+  `cards.members` get in. See [Setup](#setup).
 - Cards and picture links come from the `cards.catalog` table in Supabase. Effect
   text is in `src/features/cards/data/effects.json`. After a new set comes out, run
   `node scripts/update-effects.mjs` to refresh it from
@@ -55,15 +55,21 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
    members read the catalog and each user reaches only their own notes and decks.
    It creates the `catalog` table without rows. Card data is imported separately.
 2. In the Supabase dashboard, add `cards` to the exposed schemas of the Data API.
-3. Turn on the Google provider, and add `https://<site>/**` to the redirect URLs.
-   Add `http://localhost:5173/**` as well for local work.
-4. Add yourself as the owner, with your Google address in lower case:
+3. Deploy the Edge Function that creates accounts for members:
+   `supabase functions deploy cards-members`.
+4. Add yourself as the owner, with your address in lower case. First create the
+   user with a password in the dashboard under Authentication, then run:
 
    ```sql
    insert into cards.members (email, is_owner) values ('name@example.com', true);
+   update auth.users
+     set raw_app_meta_data = raw_app_meta_data || '{"cards_member": true}'
+     where email = 'name@example.com';
    ```
 
-   The owner adds and removes everyone else on the สมาชิก page of the site.
+   The owner adds and removes everyone else on the สมาชิก page of the site. A new
+   account starts with the password 1234567, and the same page resets a forgotten
+   one to it. Members can change theirs in the menu at the bottom of the sidebar.
 
 ## Template
 

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { FunctionsHttpError } from '@supabase/supabase-js'
 import { readAll, supabase } from '@/lib/supabase'
 
 export type Member = { email: string; added_at: string; is_owner: boolean }
@@ -27,9 +28,30 @@ export function fetchMembers(): Promise<Member[]> {
   )
 }
 
-export async function addMember(email: string) {
-  const { error } = await client().from('members').insert({ email })
+/** The password of a new account, set by the cards-members Edge Function. */
+export const START_PASSWORD = '1234567'
+
+/** The address belongs to an account that was not made for this site. */
+export class EmailTakenError extends Error {}
+
+async function askServer(action: 'add' | 'reset', email: string) {
+  const { data, error } = await client().functions.invoke<{ result: string }>(
+    'cards-members',
+    { body: { action, email } }
+  )
+  if (error instanceof FunctionsHttpError && error.context.status === 409)
+    throw new EmailTakenError()
   if (error) throw error
+  return data?.result
+}
+
+/** Tells whether the account is new. An old one keeps its password. */
+export async function addMember(email: string): Promise<boolean> {
+  return (await askServer('add', email)) === 'created'
+}
+
+export async function resetPassword(email: string) {
+  await askServer('reset', email)
 }
 
 export async function removeMember(email: string) {

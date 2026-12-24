@@ -1,4 +1,5 @@
-import { Cloud, CloudOff, LogOut, RefreshCw } from 'lucide-react'
+import { useState } from 'react'
+import { Cloud, CloudOff, KeyRound, LogOut, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   DropdownMenu,
@@ -11,6 +12,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
+import { ChangePasswordDialog } from '@/features/account/change-password-dialog'
 import { useSession } from '@/features/account/session'
 import { signOut, syncNow, useSync } from './sync'
 
@@ -25,6 +27,8 @@ const STATUS_TEXT = {
 export function SyncMenu() {
   const email = useSession((state) => state.email)
   const status = useSync((state) => state.status)
+
+  const [changing, setChanging] = useState(false)
 
   const leave = async () => {
     if (!(await signOut()))
@@ -53,11 +57,15 @@ export function SyncMenu() {
             <DropdownMenuItem onSelect={() => void syncNow()}>
               <RefreshCw /> ซิงก์ตอนนี้
             </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setChanging(true)}>
+              <KeyRound /> เปลี่ยนรหัสผ่าน
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void leave()}>
               <LogOut /> ออกจากระบบ
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <ChangePasswordDialog open={changing} onOpenChange={setChanging} />
       </SidebarMenuItem>
     </SidebarMenu>
   )

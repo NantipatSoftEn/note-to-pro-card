@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Trash2 } from 'lucide-react'
+import { KeyRound, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -20,9 +20,12 @@ import { useSession } from '@/features/account/session'
 import { PageHeader } from '@/features/cards/components/page-header'
 import {
   addMember,
+  EmailTakenError,
   fetchMembers,
   type Member,
   removeMember,
+  resetPassword,
+  START_PASSWORD,
   toMemberEmail,
 } from './members-api'
 
@@ -34,12 +37,21 @@ function AddMemberForm({ members }: { members: Member[] }) {
   const queryClient = useQueryClient()
   const add = useMutation({
     mutationFn: addMember,
-    onSuccess: (_, email) => {
+    onSuccess: (isNew, email) => {
       setText('')
-      toast.success(`เพิ่ม ${email} แล้ว`)
+      toast.success(
+        isNew
+          ? `เพิ่ม ${email} แล้ว รหัสผ่านเริ่มต้นคือ ${START_PASSWORD}`
+          : `เพิ่ม ${email} กลับมาแล้ว ใช้รหัสผ่านเดิมได้เลย`
+      )
       return queryClient.invalidateQueries({ queryKey: MEMBERS_KEY })
     },
-    onError: () => setProblem('เพิ่มอีเมลไม่สำเร็จ ลองใหม่อีกครั้ง'),
+    onError: (error) =>
+      setProblem(
+        error instanceof EmailTakenError
+          ? 'อีเมลนี้มีบัญชีในอีกแอปอยู่แล้ว ให้ใช้อีเมลอื่น'
+          : 'เพิ่มอีเมลไม่สำเร็จ ลองใหม่อีกครั้ง'
+      ),
   })
 
   return (
@@ -56,7 +68,7 @@ function AddMemberForm({ members }: { members: Member[] }) {
         add.mutate(email)
       }}
     >
-      <Label htmlFor='member-email'>อีเมล Google ของคนที่จะให้เข้าใช้</Label>
+      <Label htmlFor='member-email'>อีเมลของคนที่จะให้เข้าใช้</Label>
       <div className='flex gap-2'>
         <Input
           id='member-email'
@@ -90,6 +102,7 @@ function AddMemberForm({ members }: { members: Member[] }) {
 
 function MemberTable({ members }: { members: Member[] }) {
   const [leaving, setLeaving] = useState<string | null>(null)
+  const [forgetful, setForgetful] = useState<string | null>(null)
   const queryClient = useQueryClient()
   const remove = useMutation({
     mutationFn: removeMember,
@@ -100,6 +113,13 @@ function MemberTable({ members }: { members: Member[] }) {
     onError: () => toast.error('ลบอีเมลไม่สำเร็จ ลองใหม่อีกครั้ง'),
     onSettled: () => setLeaving(null),
   })
+  const reset = useMutation({
+    mutationFn: resetPassword,
+    onSuccess: (_, email) =>
+      toast.success(`รหัสผ่านของ ${email} เป็น ${START_PASSWORD} แล้ว`),
+    onError: () => toast.error('รีเซ็ตรหัสผ่านไม่สำเร็จ ลองใหม่อีกครั้ง'),
+    onSettled: () => setForgetful(null),
+  })
 
   return (
     <>
@@ -109,8 +129,8 @@ function MemberTable({ members }: { members: Member[] }) {
             <TableRow>
               <TableHead>อีเมล</TableHead>
               <TableHead>วันที่เพิ่ม</TableHead>
-              <TableHead className='w-12'>
-                <span className='sr-only'>ลบ</span>
+              <TableHead className='w-24'>
+                <span className='sr-only'>จัดการ</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -128,16 +148,27 @@ function MemberTable({ members }: { members: Member[] }) {
                     dateStyle: 'medium',
                   })}
                 </TableCell>
-                <TableCell>
+                <TableCell className='text-end whitespace-nowrap'>
                   {!member.is_owner && (
-                    <Button
-                      size='icon'
-                      variant='ghost'
-                      aria-label={`ลบ ${member.email}`}
-                      onClick={() => setLeaving(member.email)}
-                    >
-                      <Trash2 />
-                    </Button>
+                    <>
+                      <Button
+                        size='icon'
+                        variant='ghost'
+                        title='รีเซ็ตรหัสผ่าน'
+                        aria-label={`รีเซ็ตรหัสผ่านของ ${member.email}`}
+                        onClick={() => setForgetful(member.email)}
+                      >
+                        <KeyRound />
+                      </Button>
+                      <Button
+                        size='icon'
+                        variant='ghost'
+                        aria-label={`ลบ ${member.email}`}
+                        onClick={() => setLeaving(member.email)}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </>
                   )}
                 </TableCell>
               </TableRow>
@@ -145,6 +176,16 @@ function MemberTable({ members }: { members: Member[] }) {
           </TableBody>
         </Table>
       </div>
+      <ConfirmDialog
+        open={forgetful !== null}
+        onOpenChange={(open) => !open && setForgetful(null)}
+        title='รีเซ็ตรหัสผ่าน?'
+        desc={`รหัสผ่านของ ${forgetful} จะกลับเป็น ${START_PASSWORD} และรหัสที่เขาตั้งไว้จะใช้ไม่ได้อีก`}
+        cancelBtnText='ยกเลิก'
+        confirmText='รีเซ็ต'
+        isLoading={reset.isPending}
+        handleConfirm={() => forgetful && reset.mutate(forgetful)}
+      />
       <ConfirmDialog
         open={leaving !== null}
         onOpenChange={(open) => !open && setLeaving(null)}
@@ -176,7 +217,7 @@ export function Members() {
           <h1 className='text-2xl font-bold tracking-tight'>สมาชิก</h1>
           <p className='text-muted-foreground'>
             {isOwner
-              ? 'เฉพาะอีเมลในตารางนี้ที่เข้าสู่ระบบด้วย Google แล้วใช้เว็บได้'
+              ? `เฉพาะอีเมลในตารางนี้ที่เข้าใช้เว็บได้ บัญชีใหม่ใช้รหัสผ่าน ${START_PASSWORD}`
               : 'หน้านี้เปิดได้เฉพาะเจ้าของเว็บ'}
           </p>
         </div>
