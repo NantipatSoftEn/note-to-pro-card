@@ -85,6 +85,22 @@ it('filters by a click on the overview and by several types', async () => {
   await expect.element(getByText('พบ 2 ใบ')).toBeInTheDocument()
 })
 
+it('filters the library by what an effect does', async () => {
+  vi.mocked(fetchCatalog).mockResolvedValue([
+    karoo,
+    { ...karoo, id: 'ZZ99-001' },
+  ])
+  const { getByRole, getByText } = await render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Cards />
+    </QueryClientProvider>
+  )
+  await expect.element(getByText('พบ 2 ใบ')).toBeInTheDocument()
+  await userEvent.click(getByRole('button', { name: /^กรองตามเอฟเฟกต์/ }))
+  await userEvent.click(getByRole('option', { name: /จั่วการ์ด/ }))
+  await expect.element(getByText('พบ 1 ใบ')).toBeInTheDocument()
+})
+
 it('has a Thai text for every effect that ships with the site', async () => {
   const effects = await fetchEffects()
   const untranslated = Object.entries(effects).filter(([, effect]) =>

@@ -1,3 +1,4 @@
+import { effectKinds } from './effect-kinds'
 import { knownTraits, thaiName, thaiTraits } from './thai'
 
 export const CARD_COLORS = [
@@ -133,6 +134,8 @@ export type CardFilters = {
   counter: string
   /** Types such as "Navy". A card needs one of them, none means every card. */
   traits: string[]
+  /** What the effect does, as in `effectKinds`. Any one of them is enough. */
+  effects: string[]
   /** What the card still lacks. */
   missing: 'picture' | 'thaiEffect' | 'all'
 }
@@ -148,6 +151,7 @@ export const emptyFilters: CardFilters = {
   cost: 'all',
   counter: 'all',
   traits: [],
+  effects: [],
   missing: 'all',
 }
 
@@ -176,6 +180,11 @@ export function filterCards(
     if (
       filters.traits.length > 0 &&
       !knownTraits(card.traits).some((trait) => filters.traits.includes(trait))
+    )
+      return false
+    if (
+      filters.effects.length > 0 &&
+      !effectKinds(card).some((kind) => filters.effects.includes(kind))
     )
       return false
     if (filters.missing !== 'all' && !missing?.[filters.missing].has(card.id))

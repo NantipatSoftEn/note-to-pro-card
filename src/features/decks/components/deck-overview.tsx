@@ -62,7 +62,7 @@ function Section({
   )
 }
 
-/** The deck in numbers: costs, colors, types, counters and traits. */
+/** The deck in numbers: costs, colors, types, counters, traits and effects. */
 export function DeckOverview({
   rows,
   averageCost,
@@ -80,6 +80,7 @@ export function DeckOverview({
   const counters = countValues(rows, 'counter')
   const triggers = countValues(rows, 'keyword').get('Trigger') ?? 0
   const traits = [...countValues(rows, 'trait')].sort(([, a], [, b]) => b - a)
+  const effects = [...countValues(rows, 'effect')].sort(([, a], [, b]) => b - a)
   const highestCost = Math.max(1, ...costs.values())
   const highestColor = Math.max(1, ...colors.values())
   const shared = { active, onSelect }
@@ -207,6 +208,16 @@ export function DeckOverview({
           {traits.map(([value, count]) => line({ key: 'trait', value }, count))}
         </div>
       </Section>
+
+      {effects.length > 0 && (
+        <Section title='เอฟเฟกต์ในเด็คนี้' className='col-span-full'>
+          <div className='grid grid-cols-2 gap-x-4 gap-y-0.5 @xl:grid-cols-4'>
+            {effects.map(([value, count]) =>
+              line({ key: 'effect', value }, count)
+            )}
+          </div>
+        </Section>
+      )}
     </div>
   )
 }

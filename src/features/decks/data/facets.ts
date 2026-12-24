@@ -7,6 +7,11 @@ import {
   colorLabel,
   typeLabel,
 } from '@/features/cards/data/card'
+import {
+  EFFECT_KINDS,
+  effectKindLabel,
+  effectKinds,
+} from '@/features/cards/data/effect-kinds'
 import { hasTrigger } from '@/features/cards/data/effect-thai'
 import { knownTraits, thaiName, thaiTraits } from '@/features/cards/data/thai'
 
@@ -77,6 +82,12 @@ export const FACETS = {
     values: keywords,
     text: (value) => KEYWORDS[value],
     order: Object.keys(KEYWORDS),
+  },
+  effect: {
+    label: 'เอฟเฟกต์',
+    values: effectKinds,
+    text: effectKindLabel,
+    order: EFFECT_KINDS,
   },
   trait: {
     label: 'เผ่า',
