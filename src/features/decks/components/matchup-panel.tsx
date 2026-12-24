@@ -1,6 +1,8 @@
-import { type ReactNode, useId, useMemo, useState } from 'react'
-import { ChevronDown, Plus, Search } from 'lucide-react'
+import { type ReactNode, useId, useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { ChevronDown, Link2, Plus } from 'lucide-react'
 import { toast } from 'sonner'
+import { type Deck } from '@/stores/collection-store'
 import { cn } from '@/lib/utils'
 import {
   Dialog,
@@ -13,8 +15,8 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { CardFace } from '@/features/cards/components/card-face'
 import { type Card } from '@/features/cards/data/card'
-import { findCards } from '../data/facets'
 import { type Matchup, newMatchup } from '../data/matchups'
+import { DECK_SIZE, deckSize } from '../data/rules'
 import { dangerPill, pill } from './pill'
 
 const TURNS = [
@@ -37,75 +39,85 @@ function LeaderThumb({ card }: { card: Card | undefined }) {
   )
 }
 
-function PickLeader({
-  cards,
+/** Chooses one of the user's own decks to stand for the opponent. */
+function PickDeck({
+  decks,
+  byId,
+  description,
   onPick,
   children,
 }: {
-  cards: Card[]
-  onPick: (leader: Card) => void
+  decks: Deck[]
+  byId: Map<string, Card>
+  description: string
+  onPick: (deck: Deck) => void
   /** The button that opens the dialog. */
   children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const leaders = useMemo(
-    () => cards.filter((card) => card.type === 'Leader'),
-    [cards]
-  )
-  const found = open ? findCards(leaders, query, {}) : []
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        setQuery('')
-      }}
-    >
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className='flex max-h-[85svh] flex-col sm:max-w-2xl'>
         <DialogHeader>
           <DialogTitle>เจอเด็คไหน</DialogTitle>
-          <DialogDescription>
-            เลือกลีดเดอร์ของคู่แข่ง แล้วแก้ชื่อเด็คทีหลังได้
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <div className='relative'>
-          <Search className='pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground' />
-          <input
-            type='search'
-            aria-label='ค้นหาลีดเดอร์'
-            placeholder='ค้นหาด้วยชื่อ รหัส หรือเผ่า…'
-            className='h-10 w-full rounded-full border border-input bg-background ps-9 pe-3 text-sm outline-none focus:border-primary'
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
-        <ul className='grid min-h-0 grid-cols-3 gap-2 overflow-y-auto p-1 sm:grid-cols-5'>
-          {found.map((card) => (
-            <li key={card.id}>
-              <button
-                type='button'
-                aria-label={`${card.name} ${card.id}`}
-                className='block w-full overflow-hidden rounded-lg border bg-muted outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring'
-                onClick={() => {
-                  onPick(card)
-                  setOpen(false)
-                }}
-              >
-                <CardFace
-                  card={card}
-                  className='aspect-[5/7] rounded-none border-0'
-                />
-              </button>
-            </li>
-          ))}
-        </ul>
-        {found.length === 0 && (
+        {decks.length > 0 ? (
+          <ul
+            aria-label='เด็คของฉัน'
+            className='grid min-h-0 gap-2 overflow-y-auto p-1 sm:grid-cols-2'
+          >
+            {decks.map((deck) => {
+              const leader = byId.get(deck.leaderId ?? '')
+              return (
+                <li key={deck.id}>
+                  <button
+                    type='button'
+                    className='flex w-full items-center gap-3 rounded-lg border p-2 text-start outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring'
+                    onClick={() => {
+                      onPick(deck)
+                      setOpen(false)
+                    }}
+                  >
+                    <span className='block w-14 shrink-0'>
+                      {leader ? (
+                        <CardFace card={leader} className='aspect-[5/7]' />
+                      ) : (
+                        <span className='grid aspect-[5/7] place-items-center rounded-lg border border-dashed text-center text-[10px] text-muted-foreground'>
+                          ยังไม่มีลีดเดอร์
+                        </span>
+                      )}
+                    </span>
+                    <span className='min-w-0'>
+                      <span className='line-clamp-2 text-sm font-semibold'>
+                        {deck.name}
+                      </span>
+                      <span className='text-xs text-muted-foreground'>
+                        {deckSize(deck)}/{DECK_SIZE} ใบ
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
           <p className='py-6 text-center text-sm text-muted-foreground'>
-            ไม่พบลีดเดอร์ที่ค้นหา
+            ยังไม่มีเด็คอื่นในเด็คของฉัน
           </p>
         )}
+        <p className='text-sm text-muted-foreground'>
+          ไม่มีเด็คที่เจอ?{' '}
+          <Link
+            to='/decks'
+            className='font-medium text-foreground underline'
+            // Leaving can ask about unsaved changes, in a dialog of its own.
+            onClick={() => setOpen(false)}
+          >
+            ไปสร้างในเด็คของฉัน
+          </Link>
+        </p>
       </DialogContent>
     </Dialog>
   )
@@ -115,7 +127,7 @@ function PickLeader({
 export function MatchupPanel({
   matchups,
   matchup,
-  cards,
+  decks,
   byId,
   onOpenId,
   onChange,
@@ -124,7 +136,8 @@ export function MatchupPanel({
   matchups: Matchup[]
   /** The open one. */
   matchup: Matchup | undefined
-  cards: Card[]
+  /** The user's other decks, to choose opponents from. */
+  decks: Deck[]
   byId: Map<string, Card>
   onOpenId: (id: string) => void
   onChange: (change: (matchups: Matchup[]) => Matchup[]) => void
@@ -134,12 +147,19 @@ export function MatchupPanel({
   const fieldId = useId()
   const [showPlan, setShowPlan] = useState(true)
 
-  const add = (leader: Card) => {
+  const deckOf = ({ deckId }: Matchup) => decks.find(({ id }) => id === deckId)
+
+  const leaderOf = (item: Matchup) => {
+    const deck = deckOf(item)
+    return byId.get(deck ? (deck.leaderId ?? '') : item.leaderId)
+  }
+
+  const add = (deck: Deck) => {
     const names = new Set(matchups.map(({ name }) => name))
-    let name = leader.name
+    let name = deck.name
     for (let number = 2; names.has(name); number++)
-      name = `${leader.name} ${number}`
-    const added = newMatchup(name, leader.id)
+      name = `${deck.name} ${number}`
+    const added = newMatchup(name, deck.leaderId ?? '', deck.id)
     onChange((all) => [...all, added])
     onOpenId(added.id)
   }
@@ -149,15 +169,23 @@ export function MatchupPanel({
       <div className='flex flex-1 flex-col items-center justify-center gap-3 p-10 text-center'>
         <p className='font-semibold'>ยังไม่มีเด็คคู่แข่ง</p>
         <p className='max-w-sm text-sm text-muted-foreground'>
-          เพิ่มเด็คที่เจอบ่อย แล้วจดวิธีสู้และจัดคอมโบแยกไว้ทีละเด็ค
+          เลือกเด็คที่เจอบ่อยจากเด็คของฉัน
+          แล้วจดวิธีสู้และจัดคอมโบแยกไว้ทีละเด็ค
         </p>
-        <PickLeader cards={cards} onPick={add}>
+        <PickDeck
+          decks={decks}
+          byId={byId}
+          description='เลือกจากเด็คของฉัน แล้วแก้ชื่อที่ใช้ในหน้านี้ทีหลังได้'
+          onPick={add}
+        >
           <button type='button' className={pill(true)}>
             <Plus /> เพิ่มเด็คคู่แข่ง
           </button>
-        </PickLeader>
+        </PickDeck>
       </div>
     )
+
+  const linked = deckOf(matchup)
 
   const update = (part: Partial<Matchup>) =>
     onChange((all) =>
@@ -189,23 +217,28 @@ export function MatchupPanel({
         aria-label='เด็คคู่แข่ง'
         className='flex flex-wrap items-center gap-2 border-b p-3'
       >
-        {matchups.map(({ id, name, leaderId }) => (
+        {matchups.map((item) => (
           <button
-            key={id}
+            key={item.id}
             type='button'
-            aria-pressed={id === matchup.id}
-            className={pill(id === matchup.id, 'max-w-56 py-1')}
-            onClick={() => onOpenId(id)}
+            aria-pressed={item.id === matchup.id}
+            className={pill(item.id === matchup.id, 'max-w-56 py-1')}
+            onClick={() => onOpenId(item.id)}
           >
-            <LeaderThumb card={byId.get(leaderId)} />
-            <span className='truncate'>{name || 'ไม่มีชื่อ'}</span>
+            <LeaderThumb card={leaderOf(item)} />
+            <span className='truncate'>{item.name || 'ไม่มีชื่อ'}</span>
           </button>
         ))}
-        <PickLeader cards={cards} onPick={add}>
+        <PickDeck
+          decks={decks}
+          byId={byId}
+          description='เลือกจากเด็คของฉัน แล้วแก้ชื่อที่ใช้ในหน้านี้ทีหลังได้'
+          onPick={add}
+        >
           <button type='button' className={pill()}>
             <Plus /> เพิ่มเด็คคู่แข่ง
           </button>
-        </PickLeader>
+        </PickDeck>
       </div>
       <div className='space-y-3 border-b p-3'>
         <div className='flex flex-wrap items-center gap-2'>
@@ -231,6 +264,21 @@ export function MatchupPanel({
               </button>
             ))}
           </div>
+          <PickDeck
+            decks={decks}
+            byId={byId}
+            description='เลือกเด็คที่จะผูกกับคู่แข่งนี้ แผนและบอร์ดยังอยู่ครบ'
+            onPick={(deck) =>
+              update({ deckId: deck.id, leaderId: deck.leaderId ?? '' })
+            }
+          >
+            <button type='button' className={pill(false, 'max-w-56')}>
+              <Link2 />
+              <span className='truncate'>
+                {linked ? `ผูกกับ ${linked.name}` : 'ผูกเด็คของฉัน'}
+              </span>
+            </button>
+          </PickDeck>
           <button
             type='button'
             aria-expanded={showPlan}

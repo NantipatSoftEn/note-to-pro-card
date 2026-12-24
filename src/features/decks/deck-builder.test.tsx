@@ -13,6 +13,7 @@ import { page, userEvent } from 'vitest/browser'
 import { type Deck, useCollection } from '@/stores/collection-store'
 import { type CatalogRow } from '@/features/cards/data/card'
 import { fetchCatalog } from '@/features/cards/data/card-api'
+import { newMatchup } from './data/matchups'
 import { DeckEditor } from './deck-builder'
 
 vi.mock('@/components/layout/header', () => ({
@@ -223,7 +224,14 @@ it('shows the board on the whole screen, with the cards on demand', async () => 
     .toBeVisible()
 })
 
-it('keeps a plan and boards for each opposing deck', async () => {
+it('keeps a plan and boards against decks of my own', async () => {
+  const { createDeck, updateDeck, deleteDeck } = useCollection.getState()
+  const kidId = createDeck({
+    name: 'Kid rush',
+    leaderId: 'XX01-005',
+    cards: { 'XX01-004': 3 },
+  })
+  createDeck({ name: 'Empty' })
   const { stored } = await open({
     name: 'Navy',
     leaderId: 'XX01-001',
@@ -231,16 +239,20 @@ it('keeps a plan and boards for each opposing deck', async () => {
   })
   await userEvent.click(button(/^เจอเด็คอื่น/))
   await userEvent.click(button('เพิ่มเด็คคู่แข่ง'))
-  await userEvent.click(button('Kid XX01-005'))
+  // The open deck is not an opponent of itself.
+  expect(button(/^Navy/).elements()).toHaveLength(0)
+  await userEvent.click(button(/Kid rush 3\/50 ใบ$/))
   await userEvent.click(button('เล่นหลัง'))
   await userEvent.fill(page.getByLabelText('แผนการเล่น'), 'กดดันเร็ว')
 
   await userEvent.click(button('คอมโบใหม่'))
   await userEvent.click(button('วาง Koby บนบอร์ด').first())
   await userEvent.click(button('คู่แข่ง').first())
-  // Only cards of the opponent's colors.
+  // Only the cards of that deck.
   await expect.element(button('วาง Zoro บนบอร์ด').first()).toBeVisible()
+  await expect.element(button('วาง Kid บนบอร์ด').first()).toBeVisible()
   expect(button('วาง Garp บนบอร์ด').elements()).toHaveLength(0)
+  expect(page.getByLabelText('ค้นหาการ์ดคู่แข่ง').elements()).toHaveLength(0)
   await userEvent.dragAndDrop(
     button('วาง Zoro บนบอร์ด').first(),
     page.getByRole('application'),
@@ -252,13 +264,14 @@ it('keeps a plan and boards for each opposing deck', async () => {
 
   // A second one starts empty and leaves the first as it is.
   await userEvent.click(button('เพิ่มเด็คคู่แข่ง'))
-  await userEvent.click(button('XX01-001 XX01-001'))
+  await userEvent.click(button(/Empty 0\/50 ใบ$/))
   await expect.element(page.getByLabelText('แผนการเล่น')).toHaveValue('')
 
   await userEvent.click(button('อัปเดตเด็ค'))
-  const [kid, navy] = stored()!.matchups!
+  const [kid, second] = stored()!.matchups!
   expect(kid).toMatchObject({
-    name: 'Kid',
+    name: 'Kid rush',
+    deckId: kidId,
     leaderId: 'XX01-005',
     turn: 'second',
     plan: 'กดดันเร็ว',
@@ -267,8 +280,43 @@ it('keeps a plan and boards for each opposing deck', async () => {
     ['XX01-002', undefined],
     ['XX01-004', true],
   ])
-  expect(navy.combos).toEqual([])
+  expect(second.combos).toEqual([])
   expect(stored()?.combos).toBeUndefined()
+
+  // A change to the opposing deck shows up here, and marks what left it.
+  await userEvent.click(button(/Kid rush$/))
+  updateDeck(kidId, { leaderId: 'XX01-001', cards: { 'XX01-003': 4 } })
+  await expect.element(button('วาง Garp บนบอร์ด').first()).toBeVisible()
+  await expect.element(page.getByText('ไม่อยู่ในเด็คแล้ว')).toBeVisible()
+
+  // Without the deck its last Leader stays, and all cards can be searched.
+  deleteDeck(kidId)
+  await expect.element(button('ผูกเด็คของฉัน')).toBeVisible()
+  await expect
+    .element(page.getByLabelText('ค้นหาการ์ดคู่แข่ง').first())
+    .toBeVisible()
+  await expect
+    .element(page.getByLabelText('แผนการเล่น'))
+    .toHaveValue('กดดันเร็ว')
+  expect(stored()!.matchups![0].leaderId).toBe('XX01-001')
+})
+
+it('links a deck to an opponent that was added from a Leader', async () => {
+  const deckId = useCollection
+    .getState()
+    .createDeck({ name: 'Kid rush', leaderId: 'XX01-005' })
+  const old = { ...newMatchup('Kid', 'XX01-005'), plan: 'กดดันเร็ว' }
+  const { stored } = await open({
+    name: 'Navy',
+    leaderId: 'XX01-001',
+    matchups: [old],
+  })
+  await userEvent.click(button(/^เจอเด็คอื่น/))
+  await userEvent.click(button('ผูกเด็คของฉัน'))
+  await userEvent.click(button(/Kid rush 0\/50 ใบ$/))
+  await expect.element(button('ผูกกับ Kid rush')).toBeVisible()
+  await userEvent.click(button('อัปเดตเด็ค'))
+  expect(stored()?.matchups).toEqual([{ ...old, deckId }])
 })
 
 it('shows what the effects in the deck do and marks their cards', async () => {

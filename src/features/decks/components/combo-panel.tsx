@@ -23,7 +23,7 @@ type ComboPanelProps = {
   combos: Combo[]
   editor: ReturnType<typeof useComboEditor>
   byId: Map<string, Card>
-  inDeck: (cardId: string) => boolean
+  inDeck: (cardId: string, foe?: boolean) => boolean
   /** The cards to place, laid out by the given classes. */
   tray: (className: string) => ReactNode
   /** Shown while there is no board. */

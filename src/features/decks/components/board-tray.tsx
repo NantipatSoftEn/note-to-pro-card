@@ -10,8 +10,19 @@ import { pill } from './pill'
 /** Enough to choose from. A search finds the rest. */
 const LIMIT = 60
 
-/** The opponent: its Leader, and every card there is to search through. */
-type Foe = { leader: Card | undefined; cards: Card[] }
+type Rows = ReturnType<typeof deckRows>
+type Foe = {
+  leader: Card | undefined
+  /** The cards of the opposing deck, when it is one of the user's own. */
+  rows: Rows | undefined
+  /** Every card there is, to search through when the deck is not known. */
+  cards: Card[]
+}
+
+const withLeader = (leader: Card | undefined, rows: Rows): TrayCard[] => [
+  ...(leader ? [{ id: leader.id, card: leader }] : []),
+  ...rows,
+]
 
 function FoeTray({
   foe: { leader, cards },
@@ -73,7 +84,7 @@ export function BoardTray({
   className,
 }: {
   leader: Card | undefined
-  rows: ReturnType<typeof deckRows>
+  rows: Rows
   foe?: Foe
   onPlace: (cardId: string, foe: boolean) => void
   className?: string
@@ -105,7 +116,16 @@ export function BoardTray({
           ))}
         </div>
       )}
-      {foe && side === 'foe' ? (
+      {foe?.rows && side === 'foe' ? (
+        <ComboTray
+          label='การ์ดคู่แข่ง'
+          empty='เด็คคู่แข่งยังไม่มีการ์ด'
+          cards={withLeader(foe.leader, foe.rows)}
+          foe
+          onPlace={(cardId) => onPlace(cardId, true)}
+          className={className}
+        />
+      ) : foe && side === 'foe' ? (
         <FoeTray
           // Another opponent starts with an empty search.
           key={foe.leader?.id}
@@ -117,10 +137,7 @@ export function BoardTray({
         <ComboTray
           label='การ์ดในเด็คนี้'
           empty='ใส่การ์ดในเด็คก่อน แล้วค่อยมาจัดคอมโบ'
-          cards={[
-            ...(leader ? [{ id: leader.id, card: leader }] : []),
-            ...rows,
-          ]}
+          cards={withLeader(leader, rows)}
           onPlace={(cardId) => onPlace(cardId, false)}
           className={className}
         />

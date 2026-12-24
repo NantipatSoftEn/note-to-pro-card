@@ -62,6 +62,19 @@ type CollectionState = CollectionData & {
   setOwner: (userId: string) => void
 }
 
+/** Keeps the last Leader in the matchups against a deck that is deleted. */
+function keepLeader(deck: Deck, gone: Deck | undefined): Deck {
+  if (!gone?.leaderId || !deck.matchups?.some((m) => m.deckId === gone.id))
+    return deck
+  const { id, leaderId } = gone
+  return {
+    ...deck,
+    matchups: deck.matchups.map((matchup) =>
+      matchup.deckId === id ? { ...matchup, leaderId } : matchup
+    ),
+  }
+}
+
 const emptyCollection = {
   notes: {},
   customCards: [],
@@ -165,10 +178,15 @@ export const useCollection = create<CollectionState>()(
         })),
 
       deleteDeck: (deckId) =>
-        set((state) => ({
-          decks: state.decks.filter((deck) => deck.id !== deckId),
-          deleted: markDeleted(state, 'decks', deckId),
-        })),
+        set((state) => {
+          const gone = state.decks.find((deck) => deck.id === deckId)
+          return {
+            decks: state.decks
+              .filter((deck) => deck.id !== deckId)
+              .map((deck) => keepLeader(deck, gone)),
+            deleted: markDeleted(state, 'decks', deckId),
+          }
+        }),
 
       savePuzzle: (puzzle) =>
         set((state) => {

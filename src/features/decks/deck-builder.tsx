@@ -130,6 +130,7 @@ function Editor({ saved }: { saved: Deck }) {
   const updateDeck = useCollection((state) => state.updateDeck)
   const createDeck = useCollection((state) => state.createDeck)
   const deleteDeck = useCollection((state) => state.deleteDeck)
+  const decks = useCollection((state) => state.decks)
   const navigate = useNavigate()
   const cardData = useCards()
   const { cards, byId } = cardData
@@ -160,6 +161,9 @@ function Editor({ saved }: { saved: Deck }) {
     view === 'matchups'
       ? (matchups.find(({ id }) => id === matchupId) ?? matchups[0])
       : undefined
+  const otherDecks = decks.filter(({ id }) => id !== saved.id)
+  /** The deck of the open opponent, unless none is linked or it is deleted. */
+  const foeDeck = otherDecks.find(({ id }) => id === matchup?.deckId)
   const changeMatchups = (part: (matchups: Matchup[]) => Matchup[]) =>
     setChanges((current) => ({
       ...current,
@@ -255,7 +259,15 @@ function Editor({ saved }: { saved: Deck }) {
     <BoardTray
       leader={leader}
       rows={rows}
-      foe={matchup && { leader: byId.get(matchup.leaderId), cards }}
+      foe={
+        matchup && {
+          leader: byId.get(
+            foeDeck ? (foeDeck.leaderId ?? '') : matchup.leaderId
+          ),
+          rows: foeDeck && deckRows(foeDeck, byId),
+          cards,
+        }
+      }
       onPlace={(cardId, foe) => {
         if (!comboEditor.combo || (view === 'matchups' && !matchup)) {
           toast.info(
@@ -280,7 +292,11 @@ function Editor({ saved }: { saved: Deck }) {
       combos={boards}
       editor={comboEditor}
       byId={byId}
-      inDeck={(cardId) => cardId === deck.leaderId || cardId in deck.cards}
+      inDeck={(cardId, foe) => {
+        const from = foe ? foeDeck : deck
+        // Any card can be the opponent's when its deck is not known.
+        return !from || cardId === from.leaderId || cardId in from.cards
+      }}
       tray={tray}
       empty={empty}
       dirty={dirty}
@@ -433,7 +449,7 @@ function Editor({ saved }: { saved: Deck }) {
                   <MatchupPanel
                     matchups={matchups}
                     matchup={matchup}
-                    cards={cards}
+                    decks={otherDecks}
                     byId={byId}
                     onOpenId={setMatchupId}
                     onChange={changeMatchups}

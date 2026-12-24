@@ -48,7 +48,7 @@ type LinkEdge = Edge<{ item: ComboLink }, 'link'>
 
 type BoardActions = {
   byId: Map<string, Card>
-  inDeck: (cardId: string) => boolean
+  inDeck: (cardId: string, foe?: boolean) => boolean
   onChange: (change: (combo: Combo) => Combo) => void
   onOpen: (card: Card) => void
   select: (id: string) => void
@@ -70,7 +70,7 @@ function CardOnBoard({ data: { item }, selected }: NodeProps<CardNode>) {
   const { byId, inDeck, onChange, onOpen } = useBoard()
   const card = byId.get(item.cardId)
   const name = card?.name ?? item.cardId
-  const missing = !item.foe && !inDeck(item.cardId)
+  const missing = !inDeck(item.cardId, item.foe)
   const role = item.foe ? 'คู่แข่ง' : item.key ? 'คีย์การ์ด' : 'การ์ดรอง'
   return (
     <div
