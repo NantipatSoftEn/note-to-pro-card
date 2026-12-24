@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { ValueIcon } from '@/features/cards/components/value-icon'
 import { type Card, type CardColor, colorHex } from '@/features/cards/data/card'
 import { countValues, type FacetKey, facetText } from '../data/facets'
 import { type DeckStats } from '../data/rules'
@@ -96,6 +97,13 @@ export function DeckOverview({
       <span className='w-6 shrink-0 text-end font-semibold tabular-nums'>
         {count}
       </span>
+      {stat.key === 'effect' && (
+        <ValueIcon
+          kind='effect'
+          value={stat.value}
+          className='size-3.5 self-center'
+        />
+      )}
       <span
         className='truncate text-muted-foreground'
         title={facetText(stat.key, stat.value)}
@@ -211,7 +219,7 @@ export function DeckOverview({
 
       {effects.length > 0 && (
         <Section title='เอฟเฟกต์ในเด็คนี้' className='col-span-full'>
-          <div className='grid grid-cols-2 gap-x-4 gap-y-0.5 @xl:grid-cols-4'>
+          <div className='grid gap-x-4 gap-y-0.5 @sm:grid-cols-2 @xl:grid-cols-3 @3xl:grid-cols-4'>
             {effects.map(([value, count]) =>
               line({ key: 'effect', value }, count)
             )}

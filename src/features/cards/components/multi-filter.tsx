@@ -18,6 +18,7 @@ import {
 import { type Card } from '../data/card'
 import { effectKindLabel, effectKinds } from '../data/effect-kinds'
 import { knownTraits, thaiTraits } from '../data/thai'
+import { ValueIcon } from './value-icon'
 
 type FilterProps = {
   cards: Card[]
@@ -30,6 +31,7 @@ export function TraitFilter(props: FilterProps) {
   return (
     <MultiFilter
       {...props}
+      kind='trait'
       label='เผ่า'
       placeholder='ค้นหาเผ่าไทยหรืออังกฤษ'
       valuesOf={traitsOf}
@@ -44,6 +46,7 @@ export function EffectFilter(props: FilterProps) {
   return (
     <MultiFilter
       {...props}
+      kind='effect'
       label='เอฟเฟกต์'
       placeholder='ค้นหาเอฟเฟกต์'
       valuesOf={effectKinds}
@@ -59,12 +62,15 @@ function MultiFilter({
   cards,
   value,
   onChange,
+  kind,
   label,
   placeholder,
   valuesOf,
   textOf,
   showValue = false,
 }: FilterProps & {
+  /** Which icons the values have. */
+  kind: 'trait' | 'effect'
   label: string
   placeholder: string
   valuesOf: (card: Card) => string[]
@@ -97,6 +103,7 @@ function MultiFilter({
           aria-label={`กรองตาม${label} ${summary}`}
           className='max-w-56 justify-between px-3 font-normal'
         >
+          {value.length === 1 && <ValueIcon kind={kind} value={value[0]} />}
           <span className='truncate'>{summary}</span>
           <ChevronDown className='opacity-50' />
         </Button>
@@ -123,6 +130,7 @@ function MultiFilter({
                     }
                   >
                     <Check className={cn(!picked && 'invisible')} />
+                    <ValueIcon kind={kind} value={option} />
                     <span className='min-w-0 flex-1'>
                       {text}
                       {showValue && (

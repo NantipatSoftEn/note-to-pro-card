@@ -28,7 +28,7 @@ const KINDS = {
     test: /\bplace (it|them|the rest) at the top\b.*\bdeck/i,
   },
   discard: {
-    label: 'ทิ้งการ์ดบนมือ (เราหรือคู่แข่ง)',
+    label: 'ทิ้งการ์ดบนมือ',
     test: /\btrash(es)? .*\bfrom (your|their|your opponent's)( or [\w' ]+)? hands?|\b(opponent|they)\b.*\b(places?|returns?)\b.*\b(from|in) their hand/i,
     not: /\bwhen .*trashed/i,
   },
