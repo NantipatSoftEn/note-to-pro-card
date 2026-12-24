@@ -12,7 +12,7 @@ import {
 const TABLES = ['notes', 'decks', 'custom_cards', 'puzzles'] as const
 const COLUMNS = {
   notes: 'id,text,thai,updated_at,deleted',
-  decks: 'id,name,leader_id,cards,note,combos,matchups,updated_at,deleted',
+  decks: 'id,name,leader_id,cards,note,combos,updated_at,deleted',
   custom_cards: 'id,data,updated_at,deleted',
   puzzles: 'id,data,updated_at,deleted',
 }
@@ -34,6 +34,11 @@ async function pull(from: CardsClient): Promise<Rows> {
   return { notes, decks, custom_cards, puzzles } as Rows
 }
 
+/** The table has no column for matchups yet, so they stay on this device. */
+function toServer({ matchups: _, ...row }: Rows['decks'][number]) {
+  return row
+}
+
 async function syncOnce(target: CardsClient) {
   const remote = await pull(target)
   // Read this device's data after the wait, so that no edit made since is lost.
@@ -41,7 +46,8 @@ async function syncOnce(target: CardsClient) {
   const { merged, push, pulled } = mergeRows(local, remote)
   if (pulled) useCollection.getState().applySync(rowsToCollection(merged))
   for (const table of TABLES) {
-    const rows: object[] = push[table]
+    const rows: object[] =
+      table === 'decks' ? push.decks.map(toServer) : push[table]
     if (rows.length === 0) continue
     const { error } = await target.from(table).upsert(rows)
     if (error) throw error

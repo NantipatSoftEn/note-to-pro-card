@@ -17,8 +17,8 @@ type DeckRow = RowBase & {
   note: string
   /** Null when this device stored the deck before there were combo boards. */
   combos: Combo[] | null
-  /** Null in the same way. */
-  matchups: Matchup[] | null
+  /** Null in the same way. Missing when the server has no column for them. */
+  matchups?: Matchup[] | null
 }
 type CustomCardRow = RowBase & { data: Card | Record<string, never> }
 type PuzzleRow = RowBase & { data: Puzzle | Record<string, never> }
@@ -176,10 +176,20 @@ function fillMissing(local: DeckRow[], remote: DeckRow[]) {
   return { rows, filled }
 }
 
+/** Keeps this device's matchups when the server has no column for them. */
+function keepMatchups(local: DeckRow[], remote: DeckRow[]) {
+  const localById = new Map(local.map((row) => [row.id, row]))
+  return remote.map((row) =>
+    row.deleted || row.matchups
+      ? row
+      : { ...row, matchups: localById.get(row.id)?.matchups ?? [] }
+  )
+}
+
 export function mergeRows(local: Rows, remote: Rows) {
   const { rows, filled } = fillMissing(local.decks, remote.decks)
   const notes = mergeTable(local.notes, remote.notes)
-  const decks = mergeTable(rows, remote.decks)
+  const decks = mergeTable(rows, keepMatchups(rows, remote.decks))
   const cards = mergeTable(local.custom_cards, remote.custom_cards)
   const puzzles = mergeTable(local.puzzles, remote.puzzles)
   return {
