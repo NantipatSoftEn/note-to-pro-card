@@ -93,13 +93,17 @@ it('sets up a puzzle, wins it, and keeps the moves as the answer', async () => {
     </QueryClientProvider>
   )
 
+  // A place for one card closes the list by itself.
+  await userEvent.click(button('ใส่ลีดเดอร์ฝั่งเรา'))
   await userEvent.click(button('ใส่ Luffy XX01-001'))
-  await userEvent.click(button('เลือกช่องมือฝั่งเรา'))
+  await userEvent.click(button('ใส่มือฝั่งเรา'))
   await userEvent.click(button('ใส่ Zoro XX01-002'))
-  await userEvent.click(button('เลือกช่องมือคู่แข่ง'))
+  await userEvent.click(button('เสร็จ'))
+  await userEvent.click(button('ใส่มือคู่แข่ง'))
   await userEvent.click(button('ใส่ Usopp XX01-003'))
-  await userEvent.click(button('เลือกช่องลีดเดอร์คู่แข่ง'))
+  await userEvent.click(button('เสร็จ'))
   // The game starts with the last card, so the leader goes in last.
+  await userEvent.click(button('ใส่ลีดเดอร์คู่แข่ง'))
   await userEvent.click(button('ใส่ Luffy XX01-001'))
   expect(stored().foe.hand).toHaveLength(1)
 
@@ -108,15 +112,17 @@ it('sets up a puzzle, wins it, and keeps the moves as the answer', async () => {
   // Two attacks against one counter. The first draws it out.
   await userEvent.click(inGame(/^Luffy ลีดเดอร์ฝั่งเรา/))
   await userEvent.click(inGame(/^Luffy ลีดเดอร์คู่แข่ง .*เป็นเป้าได้/))
-  await userEvent.click(inGame('ให้คู่แข่งรับ'))
-  await expect.element(game.getByText('คู่แข่งใช้ Usopp')).toBeVisible()
-  await userEvent.click(inGame('ดูผลการตี'))
+  await userEvent.click(button('ให้คู่แข่งรับ'))
+  await expect
+    .element(page.getByRole('dialog').getByText('คู่แข่งใช้ Usopp'))
+    .toBeVisible()
+  await userEvent.click(button('ดูผลการตี'))
 
   await userEvent.click(inGame(/^Zoro มือฝั่งเรา/))
-  await userEvent.click(inGame('ใช้การ์ด (3 DON!!)'))
+  await userEvent.click(button('ใช้การ์ด (3 DON!!)'))
   await userEvent.click(inGame(/^Luffy ลีดเดอร์คู่แข่ง .*เป็นเป้าได้/))
-  await userEvent.click(inGame('ให้คู่แข่งรับ'))
-  await userEvent.click(inGame('ดูผลการตี'))
+  await userEvent.click(button('ให้คู่แข่งรับ'))
+  await userEvent.click(button('ดูผลการตี'))
   await expect.element(game.getByText('ปิดเกมสำเร็จ')).toBeVisible()
 
   await userEvent.click(inGame('เก็บเป็นเฉลย'))
@@ -125,7 +131,7 @@ it('sets up a puzzle, wins it, and keeps the moves as the answer', async () => {
   expect(game.getByText('ปิดเกมสำเร็จ').elements()).toHaveLength(0)
 
   // Another card makes the answer out of date.
-  await userEvent.click(button('เลือกช่องไลฟ์คู่แข่ง'))
+  await userEvent.click(button('ใส่ไลฟ์คู่แข่ง'))
   await userEvent.click(button('ใส่การ์ดไม่ระบุ'))
   expect(stored().solution).toEqual([])
 })

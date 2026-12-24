@@ -23,6 +23,7 @@ import {
   KEYWORDS,
   type Owner,
   ownerLabel,
+  type Piece,
   type Zone,
   ZONES,
   zoneLabel,
@@ -33,11 +34,16 @@ import { Stepper } from './stepper'
 export function PieceInfo({
   place,
   cards,
+  pile = [],
+  onPiece,
   onClose,
   children,
 }: {
   place: Place
   cards: Cards
+  /** Every card of the place, for cards that lie under each other. */
+  pile?: Piece[]
+  onPiece: (id: string) => void
   onClose: () => void
   children?: ReactNode
 }) {
@@ -73,6 +79,35 @@ export function PieceInfo({
           <X />
         </Button>
       </div>
+      {pile.length > 1 && (
+        <ul
+          aria-label={`การ์ดใน${zoneLabel[zone]}${ownerLabel[owner]}`}
+          className='flex gap-1.5 overflow-x-auto p-1'
+        >
+          {pile.map((item) => {
+            const other = cards.get(item.cardId)
+            return (
+              <li key={item.id} className='w-11 shrink-0'>
+                <button
+                  type='button'
+                  aria-label={`ดู ${pieceName(item, cards)}`}
+                  aria-pressed={item.id === piece.id}
+                  className='block w-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-foreground'
+                  onClick={() => onPiece(item.id)}
+                >
+                  {other ? (
+                    <CardFace card={other} className='rounded-md' />
+                  ) : (
+                    <span className='grid aspect-[63/88] place-items-center rounded-md border border-dashed text-xs'>
+                      ?
+                    </span>
+                  )}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
       {card && (
         <div className='max-h-40 overflow-y-auto text-sm leading-relaxed'>
           <EffectText effect={card.effect} />

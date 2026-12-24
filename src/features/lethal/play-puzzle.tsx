@@ -6,10 +6,12 @@ import {
   ListPlus,
   Pencil,
   RotateCcw,
+  SlidersHorizontal,
   Undo2,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useCollection } from '@/stores/collection-store'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -17,6 +19,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 import { Main } from '@/components/layout/main'
 import {
   CardDataStatus,
@@ -27,8 +34,9 @@ import { pill } from '@/features/decks/components/pill'
 import { BattlePanel } from './components/battle-panel'
 import { Board } from './components/board'
 import { CardPicker } from './components/card-picker'
+import { DonSteppers } from './components/don-steppers'
+import { FloatingPanel } from './components/floating-panel'
 import { PieceInfo, PieceTools } from './components/piece-tools'
-import { Stepper } from './components/stepper'
 import { keywordLabel } from './data/card-rules'
 import {
   byHand,
@@ -39,6 +47,7 @@ import {
   findPiece,
   type Game,
   giveDon,
+  pileOf,
   playCard,
   playProblem,
   startGame,
@@ -185,70 +194,193 @@ function Table({
       ? playProblem(game, place.piece.id, byId)
       : null
 
+  const battle = game.battle
+  const panel = place ? (
+    <FloatingPanel
+      pieceId={place.piece.id}
+      label='การ์ดที่เลือก'
+      onClose={() => setSelected(null)}
+    >
+      <PieceInfo
+        place={place}
+        cards={byId}
+        pile={pileOf(game, place)}
+        onPiece={setSelected}
+        onClose={() => setSelected(null)}
+      >
+        {isMine && canAttack(game, place.piece.id, byId) && (
+          <p className='text-sm font-medium'>
+            {targets.length > 0
+              ? 'แตะเป้าที่มีกรอบแดงเพื่อโจมตี'
+              : 'ไม่มีเป้าให้โจมตี'}
+          </p>
+        )}
+        {isMine && canGiveDon(game, place.piece.id) && (
+          <Button
+            size='sm'
+            variant='outline'
+            onClick={() => act(giveDon(game, place.piece.id, byId))}
+          >
+            ติด DON!! +1000 (เหลือ {game.me.don})
+          </Button>
+        )}
+        {isMine && place.zone === 'hand' && (
+          <div className='flex items-center gap-2'>
+            <Button
+              size='sm'
+              disabled={problem !== null}
+              onClick={() => act(playCard(game, place.piece.id, byId))}
+            >
+              ใช้การ์ด ({byId.get(place.piece.cardId)?.cost ?? 0} DON!!)
+            </Button>
+            {problem && (
+              <span className='text-xs text-muted-foreground'>{problem}</span>
+            )}
+          </div>
+        )}
+        <details open={battle !== null || undefined}>
+          <summary className='cursor-pointer text-sm text-muted-foreground'>
+            ปรับผลเอฟเฟกต์เอง
+          </summary>
+          <div className='pt-3'>
+            <PieceTools
+              place={place}
+              cards={byId}
+              onPower={(by) =>
+                act(byHand.power(game, place.piece.id, by, byId))
+              }
+              onRested={(rested) =>
+                act(byHand.rested(game, place.piece.id, rested, byId))
+              }
+              onKeyword={(keyword, on) =>
+                act(
+                  byHand.keyword(
+                    game,
+                    place.piece.id,
+                    keyword,
+                    keywordLabel[keyword],
+                    on,
+                    byId
+                  )
+                )
+              }
+              onMove={(owner, zone) =>
+                act(byHand.move(game, place.piece.id, owner, zone, byId))
+              }
+            />
+          </div>
+        </details>
+        {battle && (
+          <Button
+            size='sm'
+            className='w-full'
+            onClick={() => setSelected(null)}
+          >
+            กลับไปที่การต่อสู้
+          </Button>
+        )}
+      </PieceInfo>
+    </FloatingPanel>
+  ) : battle ? (
+    <FloatingPanel pieceId={battle.attacker} label='การต่อสู้'>
+      <BattlePanel game={game} cards={byId} onChange={act} />
+    </FloatingPanel>
+  ) : null
+
   return (
-    <div className='grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]'>
+    // Leaves room to scroll the board clear of the panel on small screens.
+    <div className={cn('space-y-3', panel && 'max-md:pb-[48svh]')}>
+      <div className='flex flex-wrap items-center gap-2'>
+        <Button
+          size='sm'
+          variant='outline'
+          disabled={history.length === 1}
+          onClick={() => goTo(history.slice(0, -1))}
+        >
+          <Undo2 /> ย้อนกลับ
+        </Button>
+        <Button
+          size='sm'
+          variant='outline'
+          disabled={history.length === 1}
+          onClick={() => goTo(history.slice(0, 1))}
+        >
+          <RotateCcw /> เริ่มใหม่
+        </Button>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button size='sm' variant='outline'>
+              <SlidersHorizontal /> ปรับเอง
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align='start' className='w-80 space-y-2'>
+            <p className='text-sm text-muted-foreground'>
+              สำหรับเอฟเฟกต์ที่เพิ่ม DON!! หรือจั่วการ์ด
+            </p>
+            {(['me', 'foe'] as const).map((owner) => (
+              <DonSteppers
+                key={owner}
+                owner={owner}
+                side={game[owner]}
+                onChange={(part) => act(byHand.don(game, owner, part))}
+              />
+            ))}
+            <Button
+              size='sm'
+              variant='outline'
+              onClick={() => setAdding({ owner: 'me', zone: 'hand' })}
+            >
+              <ListPlus /> เพิ่มการ์ด
+            </Button>
+          </PopoverContent>
+        </Popover>
+        <Button
+          size='sm'
+          variant='outline'
+          disabled={!free}
+          onClick={() => {
+            act(endTurn(game))
+            setSelected(null)
+          }}
+        >
+          <Flag /> จบเทิร์น
+        </Button>
+        <p className='text-sm text-muted-foreground' aria-live='polite'>
+          {isGiving
+            ? `แตะการ์ดของเราที่จะติด DON!! เหลือ ${game.me.don}`
+            : free &&
+              !place &&
+              'แตะการ์ดของเราแล้วแตะเป้าเพื่อโจมตี แตะ DON!! เพื่อติดพลัง'}
+        </p>
+      </div>
+
       <Board
         sides={game}
         cards={byId}
         selected={selected}
         targets={targets}
-        fighting={game.battle ? [game.battle.attacker, game.battle.target] : []}
+        fighting={battle ? [battle.attacker, battle.target] : []}
         onPiece={tapPiece}
-        renderDon={(owner) => {
-          const { don, restedDon } = game[owner]
-          const text = `DON!! ${don} พร้อมใช้${restedDon ? ` · ${restedDon} นอน` : ''}`
-          return owner === 'me' ? (
-            <button
-              type='button'
-              aria-pressed={isGiving}
-              disabled={!free || don === 0}
-              className={pill(isGiving)}
-              onClick={() => {
-                setGivingDon(!isGiving)
-                setSelected(null)
-              }}
-            >
-              {isGiving ? `แตะการ์ดที่จะติด · เหลือ ${don}` : text}
-            </button>
-          ) : (
-            <span className='text-sm text-muted-foreground'>{text}</span>
-          )
-        }}
-      />
-
-      <div className='z-10 h-fit space-y-4 rounded-lg border bg-background p-3 max-lg:sticky max-lg:bottom-2 max-lg:max-h-[45svh] max-lg:overflow-y-auto max-lg:shadow-lg lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto'>
-        <div className='flex flex-wrap gap-2'>
-          <Button
-            size='sm'
-            variant='outline'
-            disabled={history.length === 1}
-            onClick={() => goTo(history.slice(0, -1))}
-          >
-            <Undo2 /> ย้อนกลับ
-          </Button>
-          <Button
-            size='sm'
-            variant='outline'
-            disabled={history.length === 1}
-            onClick={() => goTo(history.slice(0, 1))}
-          >
-            <RotateCcw /> เริ่มใหม่
-          </Button>
-          <Button
-            size='sm'
-            variant='outline'
-            disabled={!free}
-            onClick={() => {
-              act(endTurn(game))
-              setSelected(null)
-            }}
-          >
-            <Flag /> จบเทิร์น
-          </Button>
-        </div>
-
+        hint={<span className='rounded bg-white/20 px-1.5'>เทิร์น</span>}
+        don={
+          free && game.me.don > 0
+            ? {
+                me: {
+                  active: isGiving,
+                  onClick: () => {
+                    setGivingDon(!isGiving)
+                    setSelected(null)
+                  },
+                },
+              }
+            : undefined
+        }
+      >
         {game.result && (
-          <div role='status' className='space-y-2 rounded-md border p-3'>
+          <div
+            role='status'
+            className='absolute top-1/2 left-1/2 z-30 w-72 max-w-[90%] -translate-1/2 space-y-2 rounded-xl border bg-popover p-4 text-center text-popover-foreground shadow-2xl'
+          >
             <p className='text-lg font-bold'>
               {game.result === 'won' ? 'ปิดเกมสำเร็จ' : 'ยังปิดเกมไม่ได้'}
             </p>
@@ -267,126 +399,10 @@ function Table({
             )}
           </div>
         )}
+      </Board>
+      {panel}
 
-        <BattlePanel game={game} cards={byId} onChange={act} />
-
-        {place ? (
-          <PieceInfo
-            place={place}
-            cards={byId}
-            onClose={() => setSelected(null)}
-          >
-            {isMine && canAttack(game, place.piece.id, byId) && (
-              <p className='text-sm font-medium'>
-                {targets.length > 0
-                  ? 'แตะเป้าที่มีกรอบแดงเพื่อโจมตี'
-                  : 'ไม่มีเป้าให้โจมตี'}
-              </p>
-            )}
-            {isMine && canGiveDon(game, place.piece.id) && (
-              <Button
-                size='sm'
-                variant='outline'
-                onClick={() => act(giveDon(game, place.piece.id, byId))}
-              >
-                ติด DON!! +1000 (เหลือ {game.me.don})
-              </Button>
-            )}
-            {isMine && place.zone === 'hand' && (
-              <div className='flex items-center gap-2'>
-                <Button
-                  size='sm'
-                  disabled={problem !== null}
-                  onClick={() => act(playCard(game, place.piece.id, byId))}
-                >
-                  ใช้การ์ด ({byId.get(place.piece.cardId)?.cost ?? 0} DON!!)
-                </Button>
-                {problem && (
-                  <span className='text-xs text-muted-foreground'>
-                    {problem}
-                  </span>
-                )}
-              </div>
-            )}
-            <details open={game.battle !== null || undefined}>
-              <summary className='cursor-pointer text-sm text-muted-foreground'>
-                ปรับผลเอฟเฟกต์เอง
-              </summary>
-              <div className='pt-3'>
-                <PieceTools
-                  place={place}
-                  cards={byId}
-                  onPower={(by) =>
-                    act(byHand.power(game, place.piece.id, by, byId))
-                  }
-                  onRested={(rested) =>
-                    act(byHand.rested(game, place.piece.id, rested, byId))
-                  }
-                  onKeyword={(keyword, on) =>
-                    act(
-                      byHand.keyword(
-                        game,
-                        place.piece.id,
-                        keyword,
-                        keywordLabel[keyword],
-                        on,
-                        byId
-                      )
-                    )
-                  }
-                  onMove={(owner, zone) =>
-                    act(byHand.move(game, place.piece.id, owner, zone, byId))
-                  }
-                />
-              </div>
-            </details>
-          </PieceInfo>
-        ) : (
-          free && (
-            <p className='text-sm text-muted-foreground'>
-              แตะลีดเดอร์หรือตัวละครของเรา แล้วแตะเป้าเพื่อโจมตี
-              แตะการ์ดในมือเพื่อใช้
-            </p>
-          )
-        )}
-
-        <details>
-          <summary className='cursor-pointer text-sm text-muted-foreground'>
-            ปรับ DON!! หรือเพิ่มการ์ดจากเอฟเฟกต์
-          </summary>
-          <div className='space-y-2 pt-3'>
-            {(['me', 'foe'] as const).map((owner) => (
-              <div key={owner} className='space-y-1'>
-                <Stepper
-                  label={`DON!! พร้อมใช้ ${ownerLabel[owner]}`}
-                  value={game[owner].don}
-                  onStep={(by) =>
-                    act(byHand.don(game, owner, { don: game[owner].don + by }))
-                  }
-                />
-                <Stepper
-                  label={`DON!! นอน ${ownerLabel[owner]}`}
-                  value={game[owner].restedDon}
-                  onStep={(by) =>
-                    act(
-                      byHand.don(game, owner, {
-                        restedDon: game[owner].restedDon + by,
-                      })
-                    )
-                  }
-                />
-              </div>
-            ))}
-            <Button
-              size='sm'
-              variant='outline'
-              onClick={() => setAdding({ owner: 'me', zone: 'hand' })}
-            >
-              <ListPlus /> เพิ่มการ์ด
-            </Button>
-          </div>
-        </details>
-
+      <div className='grid gap-4 md:grid-cols-2'>
         {game.log.length > 0 && <Moves title='ลำดับที่เล่น' moves={game.log} />}
         {puzzle.solution.length > 0 &&
           (showsAnswer ? (
@@ -395,6 +411,7 @@ function Table({
             <Button
               size='sm'
               variant='outline'
+              className='w-fit'
               onClick={() => setShowsAnswer(true)}
             >
               ดูเฉลย

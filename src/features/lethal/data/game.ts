@@ -71,6 +71,12 @@ export function findPiece(
   return undefined
 }
 
+/** The cards that lie over each other with this one, or none. */
+export const pileOf = (
+  sides: Pick<Game, Owner>,
+  { owner, zone }: Place
+): Piece[] => (zone === 'life' || zone === 'trash' ? sides[owner][zone] : [])
+
 export const pieceName = (piece: Piece, cards: Cards) =>
   piece.cardId
     ? (cards.get(piece.cardId)?.name ?? piece.cardId)
