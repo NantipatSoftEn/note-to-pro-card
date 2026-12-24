@@ -32,6 +32,7 @@ import { CardHover } from './card-hover'
 import { CardOverview } from './card-overview'
 import { CountBadge } from './count-badge'
 import { EffectFilter, TraitFilter } from './multi-filter'
+import { ValueIcon } from './value-icon'
 
 const PAGE = 48
 
@@ -58,7 +59,7 @@ function FilterSelect({
   label: string
   value: string
   onChange: (value: string) => void
-  options: [value: string, text: string][]
+  options: [value: string, text: ReactNode][]
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
@@ -132,7 +133,13 @@ export function CardBrowser({
           label='สี'
           value={filters.color}
           onChange={(color) => change({ color: color as CardFilters['color'] })}
-          options={CARD_COLORS.map((color) => [color, colorLabel[color]])}
+          options={CARD_COLORS.map((color) => [
+            color,
+            <>
+              <ValueIcon kind='color' value={color} />
+              {colorLabel[color]}
+            </>,
+          ])}
         />
         <FilterSelect
           label='ชนิด'

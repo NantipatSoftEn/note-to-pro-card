@@ -14,6 +14,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import { ValueIcon } from '@/features/cards/components/value-icon'
 import { type Card } from '@/features/cards/data/card'
 import { countValues, type FacetKey, FACETS, facetText } from '../data/facets'
 import { pill } from './pill'
@@ -83,6 +84,7 @@ export function FacetFilter({
                     }
                   >
                     <Check className={cn(!picked && 'invisible')} />
+                    <ValueIcon kind={name} value={option} />
                     <span className='min-w-0 flex-1'>
                       {text}
                       {name === 'trait' && (
