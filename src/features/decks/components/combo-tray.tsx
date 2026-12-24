@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CardFace } from '@/features/cards/components/card-face'
 import { CardHover } from '@/features/cards/components/card-hover'
 import { type Card } from '@/features/cards/data/card'
@@ -34,6 +34,7 @@ export function ComboTray({
   className?: string
 }) {
   const [dragging, setDragging] = useState(false)
+  const dragStart = useRef({ x: 0, y: 0 })
   if (cards.length === 0)
     return (
       <p className='p-6 text-center text-sm text-muted-foreground'>{empty}</p>
@@ -52,7 +53,13 @@ export function ComboTray({
               onDragStart={(event) => {
                 event.dataTransfer.setData(foe ? FOE_DRAG : CARD_DRAG, id)
                 event.dataTransfer.effectAllowed = 'copy'
-                setDragging(true)
+                dragStart.current = { x: event.clientX, y: event.clientY }
+              }}
+              // A finger that rests on a card starts a drag too, so the large
+              // card goes away only once the drag moves.
+              onDrag={({ clientX, clientY }) => {
+                const { x, y } = dragStart.current
+                if (Math.hypot(clientX - x, clientY - y) > 10) setDragging(true)
               }}
               onDragEnd={() => setDragging(false)}
             >
