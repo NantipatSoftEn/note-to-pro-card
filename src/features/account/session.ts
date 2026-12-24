@@ -1,3 +1,4 @@
+import { isAuthError } from '@supabase/supabase-js'
 import { create } from 'zustand'
 import { supabase } from '@/lib/supabase'
 
@@ -68,18 +69,34 @@ export function watchSession(): () => void {
   return () => data.subscription.unsubscribe()
 }
 
-/** Leaves for Google's sign-in page, which returns to the current page. */
-export async function signInWithGoogle() {
+export async function signIn(email: string, password: string) {
   if (!supabase) throw new Error('Supabase is not configured')
-  const { origin, pathname, search } = window.location
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: {
-      redirectTo: `${origin}${pathname}${search}`,
-      queryParams: { prompt: 'select_account' },
-    },
+  const { error } = await supabase.auth.signInWithPassword({ email, password })
+  if (error) throw error
+}
+
+/** Changes the password of the signed-in user, who must know the current one. */
+export async function changePassword(current: string, next: string) {
+  const { email } = useSession.getState()
+  if (!supabase || !email) throw new Error('Not signed in')
+  // Supabase only checks the current password when the project asks for it.
+  await signIn(email, current)
+  const { error } = await supabase.auth.updateUser({
+    password: next,
+    current_password: current,
   })
   if (error) throw error
+}
+
+/** The message for a sign-in error, or undefined when none of them fits. */
+export function authProblem(
+  error: unknown,
+  messages: Record<string, string>
+): string | undefined {
+  if (!isAuthError(error) || !error.code) return undefined
+  if (error.code === 'over_request_rate_limit')
+    return 'ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่'
+  return messages[error.code]
 }
 
 /** Signs out on this device only. */
