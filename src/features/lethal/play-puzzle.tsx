@@ -25,10 +25,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Main } from '@/components/layout/main'
-import {
-  CardDataStatus,
-  PageHeader,
-} from '@/features/cards/components/page-header'
+import { CardDataStatus } from '@/features/cards/components/page-header'
 import { useCards } from '@/features/cards/data/use-cards'
 import { pill } from '@/features/decks/components/pill'
 import { BattlePanel } from './components/battle-panel'
@@ -60,6 +57,7 @@ import {
   type Puzzle,
   type Zone,
   zoneLabel,
+  dropName,
 } from './data/puzzle'
 import { PuzzleMissing } from './edit-puzzle'
 
@@ -101,48 +99,48 @@ export function PuzzlePage({
 }) {
   const cardData = useCards()
   const ready = puzzle && missingParts(puzzle).length === 0
-  return (
-    <>
-      <PageHeader />
-      <Main fluid className='space-y-4'>
-        {puzzle ? (
-          <>
-            <div className='flex flex-wrap items-center gap-2'>
-              <Button asChild size='icon' variant='ghost'>
-                <Link to='/lethal' aria-label='โจทย์ทั้งหมด'>
-                  <ChevronLeft />
-                </Link>
-              </Button>
-              <div className='min-w-0 flex-1'>
-                <h1 className='text-xl font-bold wrap-anywhere'>
-                  {puzzle.name}
-                </h1>
-                <p className='text-sm whitespace-pre-wrap text-muted-foreground'>
-                  {puzzle.note || 'ตีให้ชนะภายในเทิร์นนี้'}
-                </p>
-              </div>
-              {actions}
-            </div>
-            <CardDataStatus {...cardData} />
-            {!ready && (
-              <p>
-                ยังเล่นไม่ได้ ต้องใส่{missingParts(puzzle).join(' และ')}ก่อน
-              </p>
-            )}
-            {ready && !cardData.isLoading && (
-              <Table
-                key={puzzle.id}
-                puzzle={puzzle}
-                cardData={cardData}
-                onSolution={onSolution}
-              />
-            )}
-          </>
-        ) : (
-          <PuzzleMissing />
-        )}
+  const isPlaying = ready && !cardData.isLoading
+  if (!puzzle)
+    return (
+      <Main fluid>
+        <PuzzleMissing />
       </Main>
-    </>
+    )
+  /** The line above the board, with the buttons of the game when it is on. */
+  const heading = (buttons?: ReactNode) => (
+    <div className='flex flex-wrap items-center gap-2'>
+      <Button asChild size='icon' variant='ghost'>
+        <Link to='/lethal' aria-label='โจทย์ทั้งหมด'>
+          <ChevronLeft />
+        </Link>
+      </Button>
+      <div className='min-w-48 flex-1'>
+        <h1 className='leading-tight font-bold wrap-anywhere'>{puzzle.name}</h1>
+        <p className='text-xs whitespace-pre-wrap text-muted-foreground'>
+          {puzzle.note || 'ตีให้ชนะภายในเทิร์นนี้'}
+        </p>
+      </div>
+      {buttons}
+      {actions}
+    </div>
+  )
+  return (
+    <Main fluid className='space-y-3 py-3'>
+      {!isPlaying && heading()}
+      <CardDataStatus {...cardData} />
+      {!ready && (
+        <p>ยังเล่นไม่ได้ ต้องใส่{missingParts(puzzle).join(' และ')}ก่อน</p>
+      )}
+      {isPlaying && (
+        <Table
+          key={puzzle.id}
+          puzzle={puzzle}
+          cardData={cardData}
+          heading={heading}
+          onSolution={onSolution}
+        />
+      )}
+    </Main>
   )
 }
 
@@ -151,10 +149,12 @@ const ADD_ZONES: Zone[] = ['hand', 'characters', 'life', 'trash']
 function Table({
   puzzle,
   cardData: { cards, byId },
+  heading,
   onSolution,
 }: {
   puzzle: Puzzle
   cardData: ReturnType<typeof useCards>
+  heading: (buttons: ReactNode) => ReactNode
   onSolution?: (moves: string[]) => void
 }) {
   const [history, setHistory] = useState(() => [startGame(puzzle)])
@@ -175,17 +175,40 @@ function Table({
   const act = (next: Game) => {
     if (next !== game) setHistory([...history, next])
   }
-  const goTo = (steps: Game[]) => {
-    setHistory(steps)
-    setSelected(null)
-    setGivingDon(false)
-  }
   const tapPiece = (id: string) => {
     if (selected && targets.includes(id)) {
       act(declareAttack(game, selected, id, byId))
       setSelected(null)
     } else if (isGiving && canGiveDon(game, id)) act(giveDon(game, id, byId))
     else setSelected(id === selected ? null : id)
+  }
+
+  const clearChoice = () => {
+    setSelected(null)
+    setGivingDon(false)
+  }
+  const goTo = (steps: Game[]) => {
+    setHistory(steps)
+    clearChoice()
+  }
+  const dropsOf = (source: string) => {
+    if (source === 'don-me')
+      return [...game.me.leader, ...game.me.characters]
+        .map(({ id }) => id)
+        .filter((id) => canGiveDon(game, id))
+    const from = findPiece(game, source)
+    if (from?.owner !== 'me') return []
+    // Any part of our mat will do, because the card knows its place.
+    if (from.zone === 'hand') return [dropName('me', 'mat')]
+    return targetsOf(game, source, byId)
+  }
+  const dropOn = (source: string, drop: string) => {
+    if (source === 'don-me') act(giveDon(game, drop, byId))
+    else if (drop === dropName('me', 'mat')) {
+      const reason = playProblem(game, source, byId)
+      if (reason) toast.error(reason)
+      else act(playCard(game, source, byId))
+    } else act(declareAttack(game, source, drop, byId))
   }
 
   const isMine = place?.owner === 'me'
@@ -290,69 +313,61 @@ function Table({
   return (
     // Leaves room to scroll the board clear of the panel on small screens.
     <div className={cn('space-y-3', panel && 'max-md:pb-[48svh]')}>
-      <div className='flex flex-wrap items-center gap-2'>
-        <Button
-          size='sm'
-          variant='outline'
-          disabled={history.length === 1}
-          onClick={() => goTo(history.slice(0, -1))}
-        >
-          <Undo2 /> ย้อนกลับ
-        </Button>
-        <Button
-          size='sm'
-          variant='outline'
-          disabled={history.length === 1}
-          onClick={() => goTo(history.slice(0, 1))}
-        >
-          <RotateCcw /> เริ่มใหม่
-        </Button>
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button size='sm' variant='outline'>
-              <SlidersHorizontal /> ปรับเอง
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align='start' className='w-80 space-y-2'>
-            <p className='text-sm text-muted-foreground'>
-              สำหรับเอฟเฟกต์ที่เพิ่ม DON!! หรือจั่วการ์ด
-            </p>
-            {(['me', 'foe'] as const).map((owner) => (
-              <DonSteppers
-                key={owner}
-                owner={owner}
-                side={game[owner]}
-                onChange={(part) => act(byHand.don(game, owner, part))}
-              />
-            ))}
-            <Button
-              size='sm'
-              variant='outline'
-              onClick={() => setAdding({ owner: 'me', zone: 'hand' })}
-            >
-              <ListPlus /> เพิ่มการ์ด
-            </Button>
-          </PopoverContent>
-        </Popover>
-        <Button
-          size='sm'
-          variant='outline'
-          disabled={!free}
-          onClick={() => {
-            act(endTurn(game))
-            setSelected(null)
-          }}
-        >
-          <Flag /> จบเทิร์น
-        </Button>
-        <p className='text-sm text-muted-foreground' aria-live='polite'>
-          {isGiving
-            ? `แตะการ์ดของเราที่จะติด DON!! เหลือ ${game.me.don}`
-            : free &&
-              !place &&
-              'แตะการ์ดของเราแล้วแตะเป้าเพื่อโจมตี แตะ DON!! เพื่อติดพลัง'}
-        </p>
-      </div>
+      {heading(
+        <>
+          <Button
+            variant='outline'
+            disabled={history.length === 1}
+            onClick={() => goTo(history.slice(0, -1))}
+          >
+            <Undo2 /> ย้อนกลับ
+          </Button>
+          <Button
+            variant='outline'
+            disabled={history.length === 1}
+            onClick={() => goTo(history.slice(0, 1))}
+          >
+            <RotateCcw /> เริ่มใหม่
+          </Button>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant='outline'>
+                <SlidersHorizontal /> ปรับเอง
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align='start' className='w-80 space-y-2'>
+              <p className='text-sm text-muted-foreground'>
+                สำหรับเอฟเฟกต์ที่เพิ่ม DON!! หรือจั่วการ์ด
+              </p>
+              {(['me', 'foe'] as const).map((owner) => (
+                <DonSteppers
+                  key={owner}
+                  owner={owner}
+                  side={game[owner]}
+                  onChange={(part) => act(byHand.don(game, owner, part))}
+                />
+              ))}
+              <Button
+                size='sm'
+                variant='outline'
+                onClick={() => setAdding({ owner: 'me', zone: 'hand' })}
+              >
+                <ListPlus /> เพิ่มการ์ด
+              </Button>
+            </PopoverContent>
+          </Popover>
+          <Button
+            variant='outline'
+            disabled={!free}
+            onClick={() => {
+              act(endTurn(game))
+              setSelected(null)
+            }}
+          >
+            <Flag /> จบเทิร์น
+          </Button>
+        </>
+      )}
 
       <Board
         sides={game}
@@ -361,6 +376,19 @@ function Table({
         targets={targets}
         fighting={battle ? [battle.attacker, battle.target] : []}
         onPiece={tapPiece}
+        note={
+          <p
+            className='text-xs text-muted-foreground empty:hidden @3xl/table:max-w-44'
+            aria-live='polite'
+          >
+            {isGiving
+              ? `แตะการ์ดของเราที่จะติด DON!! เหลือ ${game.me.don}`
+              : free &&
+                !place &&
+                'ลากการ์ดของเราไปที่เป้าเพื่อโจมตี ลาก DON!! ไปใส่การ์ด หรือลากการ์ดจากมือลงสนาม จะแตะเลือกแทนก็ได้ (บนจอสัมผัส แตะค้างแล้วลาก)'}
+          </p>
+        }
+        drag={{ dropsOf, onStart: clearChoice, onDrop: dropOn }}
         hint={<span className='rounded bg-white/20 px-1.5'>เทิร์น</span>}
         don={
           free && game.me.don > 0

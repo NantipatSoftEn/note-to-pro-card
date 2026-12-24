@@ -15,10 +15,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Main } from '@/components/layout/main'
-import {
-  CardDataStatus,
-  PageHeader,
-} from '@/features/cards/components/page-header'
+import { CardDataStatus } from '@/features/cards/components/page-header'
 import { useCards } from '@/features/cards/data/use-cards'
 import { pill } from '@/features/decks/components/pill'
 import { Board } from './components/board'
@@ -27,6 +24,7 @@ import { DonSteppers } from './components/don-steppers'
 import { FloatingPanel } from './components/floating-panel'
 import { PieceInfo, PieceTools } from './components/piece-tools'
 import { Stepper } from './components/stepper'
+import { fitsZone } from './data/card-rules'
 import {
   addPiece,
   findPiece,
@@ -45,8 +43,12 @@ import {
   type Zone,
   ZONE_LIMIT,
   zoneLabel,
+  ZONES,
+  dropName,
 } from './data/puzzle'
 import { useSharePuzzle } from './lib/use-share-puzzle'
+
+const OWNERS: Owner[] = ['me', 'foe']
 
 const route = getRouteApi('/_authenticated/lethal/$puzzleId/edit')
 
@@ -56,12 +58,9 @@ export function EditPuzzle() {
     state.puzzles.find(({ id }) => id === puzzleId)
   )
   return (
-    <>
-      <PageHeader />
-      <Main fluid>
-        {puzzle ? <PuzzleEditor puzzle={puzzle} /> : <PuzzleMissing />}
-      </Main>
-    </>
+    <Main fluid className='py-3'>
+      {puzzle ? <PuzzleEditor puzzle={puzzle} /> : <PuzzleMissing />}
+    </Main>
   )
 }
 
@@ -111,6 +110,36 @@ export function PuzzleEditor({ puzzle }: { puzzle: Puzzle }) {
     const isFull = next[owner][zone].length >= ZONE_LIMIT[zone]
     setAdding(isFull ? null : { ...adding, added: added + 1 })
   }
+  const dropsOf = (source: string) => {
+    const donOwner = OWNERS.find((owner) => source === `don-${owner}`)
+    if (donOwner) {
+      const { don, leader, characters } = puzzle[donOwner]
+      return don > 0 ? [...leader, ...characters].map(({ id }) => id) : []
+    }
+    const from = findPiece(puzzle, source)
+    if (!from) return []
+    const card = byId.get(from.piece.cardId)
+    return OWNERS.flatMap((owner) =>
+      ZONES.filter(
+        (zone) =>
+          !(owner === from.owner && zone === from.zone) &&
+          puzzle[owner][zone].length < ZONE_LIMIT[zone] &&
+          (card ? fitsZone(card, zone) : zone === 'hand' || zone === 'life')
+      ).map((zone) => dropName(owner, zone))
+    )
+  }
+  const dropOn = (source: string, drop: string) => {
+    const receiver = findPiece(puzzle, drop)
+    if (receiver) {
+      const { owner, piece } = receiver
+      const paid = setDon(puzzle, owner, { don: puzzle[owner].don - 1 })
+      return saveBoard(setPiece(paid, drop, { don: piece.don + 1 }))
+    }
+    for (const owner of OWNERS)
+      for (const zone of ZONES)
+        if (drop === dropName(owner, zone))
+          saveBoard(movePiece(puzzle, source, owner, zone))
+  }
   const donAction = (owner: Owner) => ({
     active: donOf === owner,
     onClick: () => {
@@ -120,7 +149,7 @@ export function PuzzleEditor({ puzzle }: { puzzle: Puzzle }) {
   })
 
   return (
-    <div className={cn('space-y-4', (place || donOf) && 'max-md:pb-[48svh]')}>
+    <div className={cn('space-y-3', (place || donOf) && 'max-md:pb-[48svh]')}>
       <div className='flex flex-wrap items-center gap-2'>
         <Button asChild size='icon' variant='ghost'>
           <Link to='/lethal' aria-label='โจทย์ทั้งหมด'>
@@ -176,6 +205,20 @@ export function PuzzleEditor({ puzzle }: { puzzle: Puzzle }) {
           setDonOf(null)
         }}
         don={{ me: donAction('me'), foe: donAction('foe') }}
+        drag={{
+          dropsOf,
+          onStart: () => {
+            setSelected(null)
+            setDonOf(null)
+          },
+          onDrop: dropOn,
+        }}
+        note={
+          <p className='text-xs text-muted-foreground @3xl/table:max-w-44'>
+            แตะช่องว่างเพื่อใส่การ์ด ลากการ์ดเพื่อย้ายช่อง หรือลาก DON!!
+            ไปใส่การ์ด
+          </p>
+        }
       />
       <Textarea
         aria-label='คำอธิบายโจทย์'
