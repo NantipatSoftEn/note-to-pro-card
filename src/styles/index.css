@@ -24,6 +24,11 @@
     overflow: unset !important;
   }
 
+  /* Radix puts popups in a box that takes the mouse even when they do not */
+  [data-radix-popper-content-wrapper]:has(> .pointer-events-none) {
+    pointer-events: none;
+  }
+
   /* Cursor pointer for buttons */
   button:not(:disabled),
   [role='button']:not(:disabled) {

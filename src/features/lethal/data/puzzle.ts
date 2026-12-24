@@ -35,6 +35,9 @@ export const ZONES = [
   'trash',
 ] as const
 export type Zone = (typeof ZONES)[number]
+
+/** The name of a place to drop a card on. A whole mat is one too. */
+export const dropName = (owner: Owner, zone: Zone | 'mat') => `${owner}-${zone}`
 export type Owner = 'me' | 'foe'
 
 /** One player's cards. The first Life card is the top one. */

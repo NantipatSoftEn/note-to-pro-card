@@ -13,18 +13,10 @@ import { CardFace } from '@/features/cards/components/card-face'
 import { CardHover } from '@/features/cards/components/card-hover'
 import { type Card } from '@/features/cards/data/card'
 import { findCards } from '@/features/decks/data/facets'
+import { fitsZone } from '../data/card-rules'
 import { type Zone } from '../data/puzzle'
 
 const PAGE = 48
-
-const fitsZone = (card: Card, zone: Zone) =>
-  zone === 'leader'
-    ? card.type === 'Leader'
-    : zone === 'characters'
-      ? card.type === 'Character'
-      : zone === 'stage'
-        ? card.type === 'Stage'
-        : card.type !== 'Leader'
 
 /** Cards that can go to a zone, from the whole library or from one deck. */
 export function CardPicker({

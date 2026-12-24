@@ -5,7 +5,7 @@ import { CardFace } from '@/features/cards/components/card-face'
 import { CardHover } from '@/features/cards/components/card-hover'
 import { type CardColor } from '@/features/cards/data/card'
 import { type Cards, hasKeyword, powerOf } from '../data/card-rules'
-import { type Game, pieceName } from '../data/game'
+import { findPiece, type Game, pieceName } from '../data/game'
 import {
   type Owner,
   ownerLabel,
@@ -13,7 +13,10 @@ import {
   type Zone,
   ZONE_LIMIT,
   zoneLabel,
+  dropName,
 } from '../data/puzzle'
+import { type DragActions, useDrag } from '../lib/use-drag'
+import { DragLayer } from './drag-layer'
 import { CardBack, DonCard } from './mat-art'
 
 export type BoardProps = {
@@ -29,10 +32,33 @@ export type BoardProps = {
   onSlot?: (owner: Owner, zone: Zone) => void
   /** What a tap on a side's cost area does, when it does something. */
   don?: Partial<Record<Owner, { active: boolean; onClick: () => void }>>
+  /** What can be dragged. Places have the names that `dropName` gives. */
+  drag?: DragActions
   /** Said beside our name. */
   hint?: ReactNode
+  /** Said under the opponent's name. */
+  note?: ReactNode
   /** Lies over the middle of the table. */
   children?: ReactNode
+}
+
+/** The board as its parts see it, with what a drag now points at. */
+type TableProps = BoardProps & { drops: string[]; over: string | null }
+
+const DROP = 'outline-3 outline-emerald-500'
+const OVER = 'outline-6 outline-emerald-500 brightness-110'
+
+/** Marks a place while something that fits it is dragged. */
+const dropProps = (
+  { drops, over }: Pick<TableProps, 'drops' | 'over'>,
+  owner: Owner,
+  zone: Zone | 'mat'
+) => {
+  const name = dropName(owner, zone)
+  return {
+    'data-drop': name,
+    className: over === name ? OVER : drops.includes(name) ? DROP : undefined,
+  }
 }
 
 /** The strong colours of the playmats, which differ from the card labels. */
@@ -129,6 +155,8 @@ type PieceProps = Pick<
   BoardProps,
   'cards' | 'selected' | 'targets' | 'fighting' | 'onPiece'
 > & {
+  drops: string[]
+  over: string | null
   piece: Piece
   owner: Owner
   zone: Zone
@@ -147,6 +175,8 @@ function PieceButton({
   targets,
   fighting,
   onPiece,
+  drops,
+  over,
   sideways = false,
   className,
   style,
@@ -157,6 +187,8 @@ function PieceButton({
   const showsPower = onField && zone !== 'stage'
   const isTarget = targets?.includes(piece.id)
   const isSelected = selected === piece.id
+  // The mouse is still on the target when its battle opens beside it.
+  const isFighting = fighting?.includes(piece.id)
   const label = [
     pieceName(piece, cards),
     `${zoneLabel[zone]}${ownerLabel[owner]}`,
@@ -167,7 +199,10 @@ function PieceButton({
     .filter(Boolean)
     .join(' ')
   return (
-    <CardHover card={card} hidden={isSelected}>
+    <CardHover
+      card={card}
+      hidden={isSelected || isFighting || drops.length > 0}
+    >
       <button
         type='button'
         data-piece={piece.id}
@@ -189,9 +224,11 @@ function PieceButton({
               : 'h-full',
             rested && 'scale-90 rotate-90 brightness-75',
             isSelected && 'ring-3 ring-foreground',
-            fighting?.includes(piece.id) && 'ring-3 ring-amber-500',
+            isFighting && 'ring-3 ring-amber-500',
             isTarget &&
-              'animate-pulse ring-3 ring-red-600 motion-reduce:animate-none'
+              'animate-pulse ring-3 ring-red-600 motion-reduce:animate-none',
+            !isTarget && drops.includes(piece.id) && DROP,
+            over === piece.id && 'scale-105 animate-none brightness-110'
           )}
         >
           {card ? (
@@ -296,7 +333,7 @@ function CostArea({
 /** Room for the strips of the Life cards below the top one, in units. */
 const LIFE_ROOM = 122
 
-function Mat({ owner, ...board }: BoardProps & { owner: Owner }) {
+function Mat({ owner, ...board }: TableProps & { owner: Owner }) {
   const { sides, cards, onSlot } = board
   const side = sides[owner]
   const isFoe = owner === 'foe'
@@ -312,7 +349,11 @@ function Mat({ owner, ...board }: BoardProps & { owner: Owner }) {
     />
   )
   const single = (zone: 'leader' | 'stage') => (
-    <Well role='group' aria-label={zoneLabel[zone] + ownerLabel[owner]}>
+    <Well
+      role='group'
+      aria-label={zoneLabel[zone] + ownerLabel[owner]}
+      {...dropProps(board, owner, zone)}
+    >
       {side[zone][0] ? (
         piece(side[zone][0], zone)
       ) : (
@@ -323,7 +364,11 @@ function Mat({ owner, ...board }: BoardProps & { owner: Owner }) {
   const small = 'h-[calc(var(--cf)*0.62)] aspect-[63/88]'
   const topTrash = side.trash[side.trash.length - 1]
   const trash = (
-    <Well role='group' aria-label={`แทรช${ownerLabel[owner]}`}>
+    <Well
+      role='group'
+      aria-label={`แทรช${ownerLabel[owner]}`}
+      {...dropProps(board, owner, 'trash')}
+    >
       {topTrash ? (
         <>
           {piece(topTrash, 'trash', small)}
@@ -348,11 +393,16 @@ function Mat({ owner, ...board }: BoardProps & { owner: Owner }) {
     </Well>
   )
   const empty = ZONE_LIMIT.characters - side.characters.length
+  const charactersDrop = dropProps(board, owner, 'characters')
+  const lifeDrop = dropProps(board, owner, 'life')
+  const matDrop = dropProps(board, owner, 'mat')
   const characters = (
     <Well
       role='group'
       aria-label={`ตัวละคร${ownerLabel[owner]}`}
+      data-drop={charactersDrop['data-drop']}
       className={cn(
+        charactersDrop.className,
         'w-full gap-[calc(19*var(--u))] px-[calc(12*var(--u))]',
         isFoe && 'flex-row-reverse'
       )}
@@ -418,7 +468,11 @@ function Mat({ owner, ...board }: BoardProps & { owner: Owner }) {
     <div
       role='group'
       aria-label={`ไลฟ์${ownerLabel[owner]}`}
-      className='flex w-full flex-col items-center gap-[calc(6*var(--u))] rounded-md border border-rose-500/40 bg-rose-500/15 py-[calc(8*var(--u))]'
+      data-drop={lifeDrop['data-drop']}
+      className={cn(
+        'flex w-full flex-col items-center gap-[calc(6*var(--u))] rounded-md border border-rose-500/40 bg-rose-500/15 py-[calc(8*var(--u))]',
+        lifeDrop.className
+      )}
     >
       {onSlot ? (
         <button
@@ -467,7 +521,11 @@ function Mat({ owner, ...board }: BoardProps & { owner: Owner }) {
   return (
     <section
       aria-label={ownerLabel[owner]}
-      className='flex w-[calc(948*var(--u))] gap-[calc(8*var(--u))] rounded-xl border p-[calc(4*var(--u))]'
+      data-drop={matDrop['data-drop']}
+      className={cn(
+        'flex w-[calc(948*var(--u))] gap-[calc(8*var(--u))] rounded-xl border p-[calc(4*var(--u))]',
+        matDrop.className
+      )}
       style={matStyle(cards.get(leader?.cardId ?? '')?.colors ?? [], !isFoe)}
     >
       {!isFoe && edge}
@@ -505,8 +563,9 @@ function AddMore({
 const HAND_ROW = 6
 
 /** A hand beside its mat, in rows of cards that overlap. */
-function Hand({ owner, ...board }: BoardProps & { owner: Owner }) {
+function Hand({ owner, ...board }: TableProps & { owner: Owner }) {
   const { hand } = board.sides[owner]
+  const drop = dropProps(board, owner, 'hand')
   const rows = Array.from(
     { length: Math.ceil(hand.length / HAND_ROW) },
     (_, i) => hand.slice(i * HAND_ROW, (i + 1) * HAND_ROW)
@@ -514,7 +573,13 @@ function Hand({ owner, ...board }: BoardProps & { owner: Owner }) {
   return (
     <section
       aria-label={`มือ${ownerLabel[owner]}`}
-      className='flex w-full flex-col items-center gap-1.5'
+      data-drop={drop['data-drop']}
+      className={cn(
+        'flex w-full flex-col items-center gap-1.5 rounded-lg',
+        // Leaves room to drop a card on an empty hand.
+        board.onSlot && 'min-h-[calc(var(--cf)*0.7)]',
+        drop.className
+      )}
     >
       <div className='flex items-center gap-1.5'>
         <span className={COUNT}>มือ {hand.length}</span>
@@ -567,14 +632,34 @@ function NameTag({ owner, children }: { owner: Owner; children?: ReactNode }) {
   )
 }
 
+const NO_DROPS: string[] = []
+
 /** The table: two playmats, the opponent's on top, with the hands beside. */
-export function Board(props: BoardProps) {
-  const { hint, children } = props
+export function Board(board: BoardProps) {
+  const { sides, cards, hint, note, onSlot, children } = board
+  const { drag, rootProps } = useDrag(board.drag)
+  const dragged = drag ? findPiece(sides, drag.source) : undefined
+  // In play, a card on the field stays there and points at its target.
+  const isAttack =
+    !onSlot && dragged !== undefined && FIELD.includes(dragged.zone)
+  const props: TableProps = {
+    ...board,
+    drops: drag?.drops ?? NO_DROPS,
+    over: drag?.over ?? null,
+    ...(drag && isAttack && { targets: drag.drops }),
+  }
   return (
-    <div className='@container/table'>
-      <div className='relative grid justify-center justify-items-center gap-x-[calc(12*var(--u))] gap-y-2 [--cf:15.7cqw] [--u:calc(var(--cf)/150)] @3xl/table:grid-cols-[calc(345*var(--u))_auto_calc(345*var(--u))] @3xl/table:[--cf:min(8.9cqw,calc((100svh-12rem)/6.2))]'>
-        <div className='justify-self-start @3xl/table:justify-self-end'>
+    <div
+      {...rootProps}
+      className={cn(
+        '@container/table select-none [-webkit-touch-callout:none]',
+        drag && 'cursor-grabbing'
+      )}
+    >
+      <div className='relative grid justify-center justify-items-center gap-x-[calc(12*var(--u))] gap-y-2 [--cf:15.7cqw] [--u:calc(var(--cf)/150)] @3xl/table:grid-cols-[calc(345*var(--u))_auto_calc(345*var(--u))] @3xl/table:[--cf:min(8.9cqw,calc((100svh-6rem)/6.35))]'>
+        <div className='flex max-w-full flex-wrap items-center gap-2 justify-self-start @3xl/table:flex-col @3xl/table:items-end @3xl/table:justify-self-end @3xl/table:text-end'>
           <NameTag owner='foe' />
+          {note}
         </div>
         <div className='w-full @3xl/table:col-start-3 @3xl/table:row-start-1'>
           <Hand {...props} owner='foe' />
@@ -591,6 +676,13 @@ export function Board(props: BoardProps) {
         </div>
         {children}
       </div>
+      {drag && (
+        <DragLayer
+          drag={drag}
+          isAttack={isAttack}
+          card={dragged && cards.get(dragged.piece.cardId)}
+        />
+      )}
     </div>
   )
 }

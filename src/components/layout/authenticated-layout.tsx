@@ -1,4 +1,4 @@
-import { Outlet } from '@tanstack/react-router'
+import { Outlet, useLocation } from '@tanstack/react-router'
 import { getCookie } from '@/lib/cookies'
 import { cn } from '@/lib/utils'
 import { LayoutProvider } from '@/context/layout-provider'
@@ -12,13 +12,17 @@ type AuthenticatedLayoutProps = {
 }
 
 export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
+  // The card table needs the whole window. Its pages have their own way back.
+  const hidesMenu = useLocation({
+    select: ({ pathname }) => pathname.startsWith('/lethal/'),
+  })
   const defaultOpen = getCookie('sidebar_state') !== 'false'
   return (
     <SearchProvider>
       <LayoutProvider>
         <SidebarProvider defaultOpen={defaultOpen}>
           <SkipToMain />
-          <AppSidebar />
+          {!hidesMenu && <AppSidebar />}
           <SidebarInset
             className={cn(
               // Set content container, so we can use container queries
