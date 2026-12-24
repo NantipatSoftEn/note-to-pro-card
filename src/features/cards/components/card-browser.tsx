@@ -31,7 +31,7 @@ import { CardFace } from './card-face'
 import { CardHover } from './card-hover'
 import { CardOverview } from './card-overview'
 import { CountBadge } from './count-badge'
-import { TraitFilter } from './trait-filter'
+import { EffectFilter, TraitFilter } from './multi-filter'
 
 const PAGE = 48
 
@@ -169,6 +169,11 @@ export function CardBrowser({
           cards={cards}
           value={filters.traits}
           onChange={(traits) => change({ traits })}
+        />
+        <EffectFilter
+          cards={cards}
+          value={filters.effects}
+          onChange={(effects) => change({ effects })}
         />
         {showOverview && (
           <FilterSelect

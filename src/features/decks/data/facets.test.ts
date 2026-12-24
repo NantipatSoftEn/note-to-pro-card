@@ -62,3 +62,25 @@ it('countValues counts copies, in order', () => {
   ])
   expect(facetText('cost', '10')).toBe('10+')
 })
+
+it('finds and counts cards by what their effect does', () => {
+  const draws = card('OP01-004', { effect: '[On Play] Draw 2 cards.' })
+  const kills = card('OP01-005', {
+    effect: "[On Play] Draw 1 card and K.O. up to 1 of your opponent's Stages.",
+  })
+  expect(
+    ids(findCards([...cards, draws, kills], '', { effect: ['ko', 'draw'] }))
+  ).toEqual(['OP01-004', 'OP01-005'])
+  expect([
+    ...countValues(
+      [
+        { card: draws, copies: 4 },
+        { card: kills, copies: 2 },
+      ],
+      'effect'
+    ),
+  ]).toEqual([
+    ['draw', 6],
+    ['ko', 2],
+  ])
+})

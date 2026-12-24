@@ -103,7 +103,7 @@ export function CardOverview({
     }
   }, [cards, countedFilters, missing])
   const unfiltered = Object.entries(filters).every(([key, value]) =>
-    key === 'traits'
+    Array.isArray(value)
       ? value.length === 0
       : value === emptyFilters[key as keyof CardFilters]
   )

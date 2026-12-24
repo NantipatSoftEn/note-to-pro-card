@@ -270,3 +270,25 @@ it('keeps a plan and boards for each opposing deck', async () => {
   expect(navy.combos).toEqual([])
   expect(stored()?.combos).toBeUndefined()
 })
+
+it('shows what the effects in the deck do and marks their cards', async () => {
+  // Real numbers, because the effect texts that ship with the site are used.
+  vi.mocked(fetchCatalog).mockResolvedValue([
+    row('OP05-051', { name: 'Borsalino' }),
+    row('OP02-059', { name: 'Hancock', type: 'Event' }),
+  ])
+  await open({ name: 'Blue', cards: { 'OP05-051': 4, 'OP02-059': 3 } })
+  const bottom = page.getByRole('button', {
+    name: 'ส่งตัวละครลงใต้กองเด็ค 4 ใบ',
+  })
+  await expect
+    .element(page.getByRole('button', { name: 'จั่วการ์ด 3 ใบ' }))
+    .toBeVisible()
+  await userEvent.click(bottom)
+  await expect
+    .element(page.getByRole('group', { name: 'Hancock ×3' }))
+    .toHaveClass('opacity-25')
+  await expect
+    .element(page.getByRole('group', { name: 'Borsalino ×4' }))
+    .not.toHaveClass('opacity-25')
+})
