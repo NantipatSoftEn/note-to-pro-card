@@ -72,6 +72,20 @@ describe('sync merge', () => {
     expect(edited.push.decks[0].matchups).toEqual(matchups)
   })
 
+  it('keeps matchups when a newer deck comes from a server without them', () => {
+    const matchups = [newMatchup('Kaido', 'OP01-061')]
+    const remote = collectionToRows({ ...empty, decks: [deck('New', 9)] })
+    delete remote.decks[0].matchups
+    const { merged } = mergeRows(
+      collectionToRows({ ...empty, decks: [{ ...deck('Red', 7), matchups }] }),
+      remote
+    )
+    expect(rowsToCollection(merged).decks[0]).toMatchObject({
+      name: 'New',
+      matchups,
+    })
+  })
+
   it('combines items that exist on one side only', () => {
     const { data, push } = sync(
       { ...empty, notes: { A: note('local', 1) } },
