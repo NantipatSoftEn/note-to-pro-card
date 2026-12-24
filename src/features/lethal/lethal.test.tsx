@@ -118,15 +118,19 @@ it('sets up a puzzle, wins it, and keeps the moves as the answer', async () => {
     .toBeVisible()
   await userEvent.click(button('ดูผลการตี'))
 
-  await userEvent.click(inGame(/^Zoro มือฝั่งเรา/))
-  await userEvent.click(button('ใช้การ์ด (3 DON!!)'))
-  await userEvent.click(inGame(/^Luffy ลีดเดอร์คู่แข่ง .*เป็นเป้าได้/))
+  // The second goes by dragging: a card from the hand, DON!!, the attack.
+  const mat = game.getByRole('region', { name: 'ฝั่งเรา', exact: true })
+  await userEvent.dragAndDrop(inGame(/^Zoro มือฝั่งเรา/), mat)
+  const zoro = inGame(/^Zoro ตัวละครฝั่งเรา/)
+  await userEvent.dragAndDrop(inGame(/^DON!! ฝั่งเรา/), zoro)
+  await expect.element(inGame(/^Zoro ตัวละครฝั่งเรา พลัง 6000/)).toBeVisible()
+  await userEvent.dragAndDrop(zoro, inGame(/^Luffy ลีดเดอร์คู่แข่ง/))
   await userEvent.click(button('ให้คู่แข่งรับ'))
   await userEvent.click(button('ดูผลการตี'))
   await expect.element(game.getByText('ปิดเกมสำเร็จ')).toBeVisible()
 
   await userEvent.click(inGame('เก็บเป็นเฉลย'))
-  expect(stored().solution).toHaveLength(6)
+  expect(stored().solution).toHaveLength(7)
   await userEvent.click(inGame('ย้อนกลับ'))
   expect(game.getByText('ปิดเกมสำเร็จ').elements()).toHaveLength(0)
 

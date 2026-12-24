@@ -1,5 +1,5 @@
 import { type Card } from '@/features/cards/data/card'
-import { type Keyword, type Owner, type Piece } from './puzzle'
+import { type Keyword, type Owner, type Piece, type Zone } from './puzzle'
 
 export type Cards = Map<string, Card>
 
@@ -46,6 +46,15 @@ export const powerOf = (piece: Piece, cards: Cards, owner: Owner) =>
   (cards.get(piece.cardId)?.power ?? 0) +
   piece.power +
   (owner === 'me' ? piece.don * 1000 : 0)
+
+export const fitsZone = (card: Card, zone: Zone) =>
+  zone === 'leader'
+    ? card.type === 'Leader'
+    : zone === 'characters'
+      ? card.type === 'Character'
+      : zone === 'stage'
+        ? card.type === 'Stage'
+        : card.type !== 'Leader'
 
 export const hasTrigger = (card: Card | undefined) =>
   card?.effect?.includes('[Trigger]') ?? false
