@@ -49,6 +49,7 @@ const comboSchema = z.object({
 const matchupSchema = z.object({
   id: z.string(),
   name: z.string(),
+  deckId: z.string().optional(),
   leaderId: z.string(),
   turn: z.enum(['first', 'second']).nullable(),
   keep: z.string(),

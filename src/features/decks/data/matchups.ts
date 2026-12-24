@@ -4,7 +4,12 @@ import { type Combo } from './combos'
 export type Matchup = {
   id: string
   name: string
-  /** The Leader of the opposing deck. */
+  /**
+   * The user's own deck that stands for the opponent. Missing in matchups that
+   * were added from a Leader. The deck may have been deleted since.
+   */
+  deckId?: string
+  /** The Leader to show without that deck. Empty when it had none. */
   leaderId: string
   /** The turn order to choose, once decided. */
   turn: 'first' | 'second' | null
@@ -16,10 +21,15 @@ export type Matchup = {
   combos: Combo[]
 }
 
-export const newMatchup = (name: string, leaderId: string): Matchup => ({
+export const newMatchup = (
+  name: string,
+  leaderId: string,
+  deckId?: string
+): Matchup => ({
   id: crypto.randomUUID(),
   name,
   leaderId,
+  ...(deckId && { deckId }),
   turn: null,
   keep: '',
   watch: '',
