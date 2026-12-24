@@ -83,6 +83,7 @@ beforeEach(async () => {
     row('XX01-002', { name: 'Koby' }),
     row('XX01-003', { name: 'Garp', cost: 5, counter: null }),
     row('XX01-004', { name: 'Zoro', colors: ['Green'] }),
+    row('XX01-005', { name: 'Kid', type: 'Leader', colors: ['Green'] }),
   ])
 })
 
@@ -188,4 +189,84 @@ it('builds a combo and saves it with the deck', async () => {
   ])
   expect(combo.notes[0].text).toBe('เล่นเทิร์น 5')
   await expect.element(button('อัปเดตเด็ค')).toBeDisabled()
+})
+
+it('shows the board on the whole screen, with the cards on demand', async () => {
+  await open({
+    name: 'Navy',
+    leaderId: 'XX01-001',
+    cards: { 'XX01-002': 4 },
+  })
+  await userEvent.click(button(/^คอมโบ/))
+  await userEvent.click(button('คอมโบใหม่'))
+  await userEvent.click(button('เต็มจอ'))
+  const full = page.getByRole('dialog')
+  const board = full.getByRole('application')
+  await expect.element(board).toBeVisible()
+  const { width, height } = board.element().getBoundingClientRect()
+  expect(width).toBe(1400)
+  expect(height).toBeGreaterThan(820)
+
+  const card = full.getByRole('button', { name: 'วาง Koby บนบอร์ด' })
+  expect(card.elements()).toHaveLength(0)
+  await userEvent.click(full.getByRole('button', { name: 'การ์ด' }))
+  await userEvent.dragAndDrop(card, board, {
+    targetPosition: { x: 400, y: 300 },
+  })
+  await expect
+    .element(full.getByRole('group', { name: 'Koby การ์ดรอง' }))
+    .toBeVisible()
+  await userEvent.click(button('ออกจากเต็มจอ'))
+  await expect.element(full).not.toBeInTheDocument()
+  await expect
+    .element(page.getByRole('group', { name: 'Koby การ์ดรอง' }))
+    .toBeVisible()
+})
+
+it('keeps a plan and boards for each opposing deck', async () => {
+  const { stored } = await open({
+    name: 'Navy',
+    leaderId: 'XX01-001',
+    cards: { 'XX01-002': 4 },
+  })
+  await userEvent.click(button(/^เจอเด็คอื่น/))
+  await userEvent.click(button('เพิ่มเด็คคู่แข่ง'))
+  await userEvent.click(button('Kid XX01-005'))
+  await userEvent.click(button('เล่นหลัง'))
+  await userEvent.fill(page.getByLabelText('แผนการเล่น'), 'กดดันเร็ว')
+
+  await userEvent.click(button('คอมโบใหม่'))
+  await userEvent.click(button('วาง Koby บนบอร์ด').first())
+  await userEvent.click(button('คู่แข่ง').first())
+  // Only cards of the opponent's colors.
+  await expect.element(button('วาง Zoro บนบอร์ด').first()).toBeVisible()
+  expect(button('วาง Garp บนบอร์ด').elements()).toHaveLength(0)
+  await userEvent.dragAndDrop(
+    button('วาง Zoro บนบอร์ด').first(),
+    page.getByRole('application'),
+    { targetPosition: { x: 500, y: 300 } }
+  )
+  await expect
+    .element(page.getByRole('group', { name: 'Zoro คู่แข่ง' }))
+    .toBeVisible()
+
+  // A second one starts empty and leaves the first as it is.
+  await userEvent.click(button('เพิ่มเด็คคู่แข่ง'))
+  await userEvent.click(button('XX01-001 XX01-001'))
+  await expect.element(page.getByLabelText('แผนการเล่น')).toHaveValue('')
+
+  await userEvent.click(button('อัปเดตเด็ค'))
+  const [kid, navy] = stored()!.matchups!
+  expect(kid).toMatchObject({
+    name: 'Kid',
+    leaderId: 'XX01-005',
+    turn: 'second',
+    plan: 'กดดันเร็ว',
+  })
+  expect(kid.combos[0].cards.map(({ cardId, foe }) => [cardId, foe])).toEqual([
+    ['XX01-002', undefined],
+    ['XX01-004', true],
+  ])
+  expect(navy.combos).toEqual([])
+  expect(stored()?.combos).toBeUndefined()
 })

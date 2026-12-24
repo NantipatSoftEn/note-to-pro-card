@@ -20,6 +20,7 @@ const MARGIN = 40
 const HEADER = 70
 const LINE = 20
 const KEY = '#f59e0b'
+const FOE = '#dc2626'
 /** Phones refuse to make very large pictures. */
 const MAX_SIDE = 4096
 
@@ -127,8 +128,8 @@ export async function drawComboImage(
       card,
       font
     )
-    if (card.key) {
-      context.strokeStyle = KEY
+    if (card.key || card.foe) {
+      context.strokeStyle = card.foe ? FOE : KEY
       context.lineWidth = 4
       context.beginPath()
       context.roundRect(card.x, card.y, card.width, card.height, 10)
@@ -137,12 +138,14 @@ export async function drawComboImage(
     }
     drawLabel(
       context,
-      card.key ? '★ คีย์การ์ด' : 'การ์ดรอง',
+      card.foe ? 'คู่แข่ง' : card.key ? '★ คีย์การ์ด' : 'การ์ดรอง',
       card.x + card.width / 2,
       card.y + card.height,
-      card.key
-        ? { fill: KEY, ink: '#000000', font: font(13, 700) }
-        : { fill: '#ffffff', ink: INK, font: font(13, 600) }
+      card.foe
+        ? { fill: FOE, ink: '#ffffff', font: font(13, 700) }
+        : card.key
+          ? { fill: KEY, ink: '#000000', font: font(13, 700) }
+          : { fill: '#ffffff', ink: INK, font: font(13, 600) }
     )
   }
 

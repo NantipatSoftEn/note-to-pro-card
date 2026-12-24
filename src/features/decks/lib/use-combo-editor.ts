@@ -59,8 +59,8 @@ export function useComboEditor(
     combo,
     update,
     add,
-    placeCard: (cardId: string) =>
-      place((current, at) => addCard(current, cardId, at)),
+    placeCard: (cardId: string, foe: boolean) =>
+      place((current, at) => addCard(current, cardId, at, foe)),
     placeNote: () => place(addNote),
   }
 }

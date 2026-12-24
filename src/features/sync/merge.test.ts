@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useCollection } from '@/stores/collection-store'
 import { type Combo, newCombo } from '@/features/decks/data/combos'
+import { type Matchup, newMatchup } from '@/features/decks/data/matchups'
 import { newPuzzle } from '@/features/lethal/data/puzzle'
 import {
   type SyncedData,
@@ -28,6 +29,7 @@ const deck = (name: string, updatedAt: number) => ({
   cards: { 'OP01-016': 4 },
   note: '',
   combos: [] as Combo[],
+  matchups: [] as Matchup[],
   updatedAt,
 })
 
@@ -57,6 +59,17 @@ describe('sync merge', () => {
     expect(same.data.decks[0].combos).toEqual(combos)
     const edited = sync({ ...empty, decks: [{ ...old, updatedAt: 9 }] }, server)
     expect(edited.push.decks[0].combos).toEqual(combos)
+  })
+
+  it('never loses matchups to a deck stored before there were any', () => {
+    const { matchups: _, ...old } = deck('Red', 7)
+    const matchups = [newMatchup('Kaido', 'OP01-061')]
+    const server = { ...empty, decks: [{ ...deck('Red', 7), matchups }] }
+    const same = sync({ ...empty, decks: [old] }, server)
+    expect(same.pulled).toBe(true)
+    expect(same.data.decks[0].matchups).toEqual(matchups)
+    const edited = sync({ ...empty, decks: [{ ...old, updatedAt: 9 }] }, server)
+    expect(edited.push.decks[0].matchups).toEqual(matchups)
   })
 
   it('combines items that exist on one side only', () => {

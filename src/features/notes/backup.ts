@@ -27,7 +27,14 @@ const at = { id: z.string(), x: z.number(), y: z.number() }
 const comboSchema = z.object({
   id: z.string(),
   name: z.string(),
-  cards: z.array(z.object({ ...at, cardId: z.string(), key: z.boolean() })),
+  cards: z.array(
+    z.object({
+      ...at,
+      cardId: z.string(),
+      key: z.boolean(),
+      foe: z.boolean().optional(),
+    })
+  ),
   notes: z.array(z.object({ ...at, text: z.string() })),
   links: z.array(
     z.object({
@@ -37,6 +44,17 @@ const comboSchema = z.object({
       text: z.string(),
     })
   ),
+})
+
+const matchupSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  leaderId: z.string(),
+  turn: z.enum(['first', 'second']).nullable(),
+  keep: z.string(),
+  watch: z.string(),
+  plan: z.string(),
+  combos: z.array(comboSchema),
 })
 
 const backupSchema = z.object({
@@ -55,6 +73,7 @@ const backupSchema = z.object({
       cards: z.record(z.string(), z.number().int().positive()),
       note: z.string(),
       combos: z.array(comboSchema).optional(),
+      matchups: z.array(matchupSchema).optional(),
       updatedAt: z.number(),
     })
   ),

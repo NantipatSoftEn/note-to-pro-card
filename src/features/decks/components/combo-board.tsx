@@ -39,7 +39,7 @@ import {
   removeItems,
   updateItem,
 } from '../data/combos'
-import { CARD_DRAG } from './combo-tray'
+import { CARD_DRAG, FOE_DRAG } from './combo-tray'
 
 type CardNode = Node<{ item: ComboCard }, 'card'>
 type NoteNode = Node<{ item: ComboNote }, 'note'>
@@ -70,15 +70,17 @@ function CardOnBoard({ data: { item }, selected }: NodeProps<CardNode>) {
   const { byId, inDeck, onChange, onOpen } = useBoard()
   const card = byId.get(item.cardId)
   const name = card?.name ?? item.cardId
-  const missing = !inDeck(item.cardId)
+  const missing = !item.foe && !inDeck(item.cardId)
+  const role = item.foe ? 'คู่แข่ง' : item.key ? 'คีย์การ์ด' : 'การ์ดรอง'
   return (
     <div
       role='group'
-      aria-label={`${name} ${item.key ? 'คีย์การ์ด' : 'การ์ดรอง'}`}
+      aria-label={`${name} ${role}`}
       style={cardSize(item.key)}
       className={cn(
         'group relative rounded-lg shadow-md',
         item.key && 'ring-4 ring-amber-500',
+        item.foe && 'ring-3 ring-red-600',
         selected && 'outline-2 outline-offset-4 outline-primary'
       )}
     >
@@ -103,27 +105,33 @@ function CardOnBoard({ data: { item }, selected }: NodeProps<CardNode>) {
       <span
         className={cn(
           'pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap shadow',
-          item.key ? 'bg-amber-500 text-black' : 'border bg-card'
+          item.foe
+            ? 'bg-red-600 text-white'
+            : item.key
+              ? 'bg-amber-500 text-black'
+              : 'border bg-card'
         )}
       >
-        {item.key ? 'คีย์การ์ด' : 'การ์ดรอง'}
+        {role}
       </span>
-      <button
-        type='button'
-        aria-pressed={item.key}
-        aria-label={`คีย์การ์ด ${name}`}
-        title={item.key ? 'เปลี่ยนเป็นการ์ดรอง' : 'ตั้งเป็นคีย์การ์ด'}
-        className={cn(
-          round,
-          '-start-2 -top-2',
-          item.key && 'bg-amber-500 text-black'
-        )}
-        onClick={() =>
-          onChange((combo) => updateItem(combo, item.id, { key: !item.key }))
-        }
-      >
-        <Star className={cn(item.key && 'fill-current')} />
-      </button>
+      {!item.foe && (
+        <button
+          type='button'
+          aria-pressed={item.key}
+          aria-label={`คีย์การ์ด ${name}`}
+          title={item.key ? 'เปลี่ยนเป็นการ์ดรอง' : 'ตั้งเป็นคีย์การ์ด'}
+          className={cn(
+            round,
+            '-start-2 -top-2',
+            item.key && 'bg-amber-500 text-black'
+          )}
+          onClick={() =>
+            onChange((combo) => updateItem(combo, item.id, { key: !item.key }))
+          }
+        >
+          <Star className={cn(item.key && 'fill-current')} />
+        </button>
+      )}
       <button
         type='button'
         aria-label={`เอา ${name} ออกจากบอร์ด`}
@@ -395,7 +403,7 @@ export function ComboBoard({
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         fitView={fitAtStart}
-        fitViewOptions={{ maxZoom: 1, padding: 0.15 }}
+        fitViewOptions={{ maxZoom: 1, padding: '8%' }}
         minZoom={0.2}
         deleteKeyCode={['Backspace', 'Delete']}
         connectionRadius={10}
@@ -430,12 +438,14 @@ export function ComboBoard({
         }}
         onConnect={connect}
         onDragOver={(event) => {
-          if (!event.dataTransfer.types.includes(CARD_DRAG)) return
+          const { types } = event.dataTransfer
+          if (!types.includes(CARD_DRAG) && !types.includes(FOE_DRAG)) return
           event.preventDefault()
           event.dataTransfer.dropEffect = 'copy'
         }}
         onDrop={(event) => {
-          const cardId = event.dataTransfer.getData(CARD_DRAG)
+          const foeId = event.dataTransfer.getData(FOE_DRAG)
+          const cardId = foeId || event.dataTransfer.getData(CARD_DRAG)
           if (!cardId) return
           event.preventDefault()
           const { x, y } = screenToFlowPosition({
@@ -444,10 +454,15 @@ export function ComboBoard({
           })
           const { width, height } = cardSize(false)
           onChange((current) =>
-            addCard(current, cardId, {
-              x: Math.round(x - width / 2),
-              y: Math.round(y - height / 2),
-            })
+            addCard(
+              current,
+              cardId,
+              {
+                x: Math.round(x - width / 2),
+                y: Math.round(y - height / 2),
+              },
+              foeId !== ''
+            )
           )
         }}
       >

@@ -13,6 +13,7 @@ import {
   Plus,
   Share2,
   ShipWheel,
+  Swords,
   Workflow,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -30,15 +31,17 @@ import {
 } from '@/features/cards/components/page-header'
 import { type Card } from '@/features/cards/data/card'
 import { useCards } from '@/features/cards/data/use-cards'
+import { BoardTray } from './components/board-tray'
 import { CardPool } from './components/card-pool'
 import { ComboPanel } from './components/combo-panel'
-import { ComboTray } from './components/combo-tray'
 import { DeckOverview, type Highlight } from './components/deck-overview'
 import { DeckPiles } from './components/deck-piles'
 import { DeckToolbar } from './components/deck-toolbar'
+import { MatchupPanel } from './components/matchup-panel'
 import { pill } from './components/pill'
 import { ShareDeck } from './components/share-deck'
 import { type Combo } from './data/combos'
+import { type Matchup } from './data/matchups'
 import {
   deckRows,
   deckSize,
@@ -136,8 +139,9 @@ function Editor({ saved }: { saved: Deck }) {
   const [showStats, setShowStats] = useState(true)
   const [highlight, setHighlight] = useState<Highlight | null>(null)
   const [panel, setPanel] = useState('cards')
-  const [view, setView] = useState<'cards' | 'combos'>('cards')
+  const [view, setView] = useState<'cards' | 'combos' | 'matchups'>('cards')
   const [comboId, setComboId] = useState<string | null>(null)
+  const [matchupId, setMatchupId] = useState<string | null>(null)
 
   const deck = useMemo(() => ({ ...saved, ...changes }), [saved, changes])
   const dirty = !sameDeck(deck, saved)
@@ -150,17 +154,32 @@ function Editor({ saved }: { saved: Deck }) {
       return { ...current, cards: next }
     })
 
-  const changeCombos = (part: (combos: Combo[]) => Combo[]) =>
+  const matchups = deck.matchups ?? []
+  /** The open matchup, whose boards are edited instead of the deck's own. */
+  const matchup =
+    view === 'matchups'
+      ? (matchups.find(({ id }) => id === matchupId) ?? matchups[0])
+      : undefined
+  const changeMatchups = (part: (matchups: Matchup[]) => Matchup[]) =>
     setChanges((current) => ({
       ...current,
-      combos: part(current.combos ?? saved.combos ?? []),
+      matchups: part(current.matchups ?? saved.matchups ?? []),
     }))
-  const comboEditor = useComboEditor(
-    deck.combos ?? [],
-    comboId,
-    setComboId,
-    changeCombos
-  )
+  const changeCombos = (part: (combos: Combo[]) => Combo[]) => {
+    if (matchup)
+      changeMatchups((all) =>
+        all.map((item) =>
+          item.id === matchup.id ? { ...item, combos: part(item.combos) } : item
+        )
+      )
+    else
+      setChanges((current) => ({
+        ...current,
+        combos: part(current.combos ?? saved.combos ?? []),
+      }))
+  }
+  const boards = matchup?.combos ?? deck.combos ?? []
+  const comboEditor = useComboEditor(boards, comboId, setComboId, changeCombos)
 
   // Leaving on purpose, after a save or a delete, needs no question.
   const leaving = useRef(false)
@@ -203,6 +222,7 @@ function Editor({ saved }: { saved: Deck }) {
     cards: deck.cards,
     note: deck.note,
     combos: deck.combos,
+    matchups: deck.matchups,
   })
 
   const save = () => {
@@ -230,6 +250,46 @@ function Editor({ saved }: { saved: Deck }) {
       action: { label: 'เลิกทำ', onClick: () => change({ leaderId, cards }) },
     })
   }
+
+  const tray = (className: string) => (
+    <BoardTray
+      leader={leader}
+      rows={rows}
+      foe={matchup && { leader: byId.get(matchup.leaderId), cards }}
+      onPlace={(cardId, foe) => {
+        if (!comboEditor.combo || (view === 'matchups' && !matchup)) {
+          toast.info(
+            view === 'matchups' && !matchup
+              ? 'เพิ่มเด็คคู่แข่งก่อน'
+              : 'กด "คอมโบใหม่" เพื่อสร้างบอร์ดก่อน'
+          )
+          return
+        }
+        comboEditor.placeCard(cardId, foe)
+        setPanel('deck')
+      }}
+      className={className}
+    />
+  )
+  const comboPanel = (
+    title: string,
+    empty: { title: string; text: string }
+  ) => (
+    <ComboPanel
+      title={title}
+      combos={boards}
+      editor={comboEditor}
+      byId={byId}
+      inDeck={(cardId) => cardId === deck.leaderId || cardId in deck.cards}
+      tray={tray}
+      empty={empty}
+      dirty={dirty}
+      onSave={save}
+      onOpenId={setComboId}
+      onChange={changeCombos}
+      onOpen={setSelected}
+    />
+  )
 
   return (
     <>
@@ -273,28 +333,16 @@ function Editor({ saved }: { saved: Deck }) {
               value='cards'
               className='@container relative @max-4xl/builder:data-[state=inactive]:hidden @4xl/builder:min-h-[min(82vh,960px)] @4xl/builder:w-[34%] @4xl/builder:flex-none'
             >
-              {view === 'combos' ? (
+              {view !== 'cards' ? (
                 <div className='flex flex-col rounded-2xl border bg-card @4xl/builder:absolute @4xl/builder:inset-0'>
                   <p className='border-b p-3 text-sm font-semibold'>
-                    การ์ดในเด็คนี้
+                    {matchup ? 'การ์ดสำหรับบอร์ด' : 'การ์ดในเด็คนี้'}
                     <span className='block text-xs font-normal text-muted-foreground'>
                       ลากไปวางบนบอร์ด หรือกดเพื่อวาง
                     </span>
                   </p>
                   <div className='min-h-0 flex-1 overflow-y-auto'>
-                    <ComboTray
-                      leader={leader}
-                      rows={rows}
-                      onPlace={(cardId) => {
-                        if (!comboEditor.combo) {
-                          toast.info('กด "คอมโบใหม่" เพื่อสร้างบอร์ดก่อน')
-                          return
-                        }
-                        comboEditor.placeCard(cardId)
-                        setPanel('deck')
-                      }}
-                      className='grid grid-cols-3 gap-2 p-3 @sm:grid-cols-4'
-                    />
+                    {tray('grid grid-cols-3 gap-2 p-3 @sm:grid-cols-4')}
                   </div>
                 </div>
               ) : (
@@ -347,7 +395,7 @@ function Editor({ saved }: { saved: Deck }) {
                 <div
                   role='group'
                   aria-label='มุมมองของเด็ค'
-                  className='flex gap-2 border-b p-3'
+                  className='flex flex-wrap gap-2 border-b p-3'
                 >
                   <button
                     type='button'
@@ -366,18 +414,35 @@ function Editor({ saved }: { saved: Deck }) {
                     <Workflow /> คอมโบ
                     {deck.combos?.length ? ` · ${deck.combos.length}` : ''}
                   </button>
+                  <button
+                    type='button'
+                    aria-pressed={view === 'matchups'}
+                    className={pill(view === 'matchups')}
+                    onClick={() => setView('matchups')}
+                  >
+                    <Swords /> เจอเด็คอื่น
+                    {matchups.length ? ` · ${matchups.length}` : ''}
+                  </button>
                 </div>
                 {view === 'combos' ? (
-                  <ComboPanel
-                    deck={deck}
-                    editor={comboEditor}
+                  comboPanel(deck.name, {
+                    title: 'เด็คนี้ยังไม่มีคอมโบ',
+                    text: 'สร้างบอร์ด แล้วลากการ์ดในเด็คมาวางและโยงเส้น เพื่อดูว่าการ์ดแต่ละใบทำงานร่วมกันอย่างไร',
+                  })
+                ) : view === 'matchups' ? (
+                  <MatchupPanel
+                    matchups={matchups}
+                    matchup={matchup}
+                    cards={cards}
                     byId={byId}
-                    leader={leader}
-                    rows={rows}
-                    onOpenId={setComboId}
-                    onChange={changeCombos}
-                    onOpen={setSelected}
-                  />
+                    onOpenId={setMatchupId}
+                    onChange={changeMatchups}
+                  >
+                    {comboPanel(`${deck.name} เจอ ${matchup?.name}`, {
+                      title: 'ยังไม่มีบอร์ดสำหรับเจอเด็คนี้',
+                      text: 'สร้างบอร์ด แล้ววางการ์ดของทั้งสองฝั่ง เพื่อดูว่าใบไหนของเราใช้แก้ใบไหนของเขา',
+                    })}
+                  </MatchupPanel>
                 ) : (
                   <>
                     {showStats && (

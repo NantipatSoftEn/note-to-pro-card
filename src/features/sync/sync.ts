@@ -12,7 +12,7 @@ import {
 const TABLES = ['notes', 'decks', 'custom_cards', 'puzzles'] as const
 const COLUMNS = {
   notes: 'id,text,thai,updated_at,deleted',
-  decks: 'id,name,leader_id,cards,note,combos,updated_at,deleted',
+  decks: 'id,name,leader_id,cards,note,combos,matchups,updated_at,deleted',
   custom_cards: 'id,data,updated_at,deleted',
   puzzles: 'id,data,updated_at,deleted',
 }
