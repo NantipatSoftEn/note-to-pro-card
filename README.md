@@ -8,6 +8,7 @@
 - **เด็คของฉัน** จัดเด็ค 50 ใบ ตรวจสี จำนวน และรายการแบน ดูสถิติ และแชร์เป็นลิงก์
   รูป หรือรายการข้อความ
 - **ฝึกปิดเกม** จัดสถานการณ์แล้วลองตีให้ชนะในเทิร์นเดียว ระบบเล่นฝั่งตั้งรับให้
+- **บทความ** ไกด์เด็คภาษาไทย แบ่งเป็นบท เจ้าของเว็บเขียนและแก้ในเว็บได้
 
 ## Run locally
 
@@ -35,6 +36,9 @@ pnpm run dev
 - The lethal page (`src/features/lethal`) runs the core battle rules and plays the
   defender. Card effects other than keywords and simple power counters are carried
   out by the player with buttons.
+- Articles (`src/features/articles`) are Markdown in `cards.articles` and
+  `cards.article_chapters`, not in the repository. A picture whose address is a card
+  number, such as `![4](OP09-093)`, shows that card.
 - The banned list is `BAN_LIST` in `src/features/decks/data/rules.ts`. Update it
   when the official list changes.
 - Pictures are in the public `card-pictures` bucket in Supabase Storage, one
