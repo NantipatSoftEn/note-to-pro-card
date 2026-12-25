@@ -4,6 +4,7 @@ import {
   NotebookPen,
   Palette,
   SquareLibrary,
+  SquarePlay,
   Swords,
   Users,
 } from 'lucide-react'
@@ -20,6 +21,7 @@ const sidebarData: SidebarData = {
         { title: 'เด็คของฉัน', url: '/decks', icon: Layers },
         { title: 'ฝึกปิดเกม', url: '/lethal', icon: Swords },
         { title: 'บทความ', url: '/articles', icon: BookOpenText },
+        { title: 'วิดีโอ', url: '/videos', icon: SquarePlay },
       ],
     },
     {

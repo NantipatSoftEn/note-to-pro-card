@@ -9,6 +9,7 @@
   รูป หรือรายการข้อความ
 - **ฝึกปิดเกม** จัดสถานการณ์แล้วลองตีให้ชนะในเทิร์นเดียว ระบบเล่นฝั่งตั้งรับให้
 - **บทความ** ไกด์เด็คภาษาไทย แบ่งเป็นบท เจ้าของเว็บเขียน แก้ และนำเข้าจากไฟล์ Markdown ในเว็บได้
+- **วิดีโอ** คลิป YouTube ที่สมาชิกช่วยกันเก็บ พร้อมภาพปก โน้ต และแท็ก
 
 ## Run locally
 
@@ -39,6 +40,8 @@ pnpm run dev
 - Articles (`src/features/articles`) are Markdown in `cards.articles` and
   `cards.article_chapters`, not in the repository. A picture whose address is a card
   number, such as `![4](OP09-093)`, shows that card.
+- Videos (`src/features/videos`) are links in `cards.videos` that all members share.
+  The browser asks YouTube's oEmbed address for the name and channel, with no key.
 - The banned list is `BAN_LIST` in `src/features/decks/data/rules.ts`. Update it
   when the official list changes.
 - Pictures are in the public `card-pictures` bucket in Supabase Storage, one
