@@ -1,6 +1,6 @@
 import { type ReactNode, useId, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { ChevronDown, Link2, Plus } from 'lucide-react'
+import { ChevronDown, Copy, Link2, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { type Deck } from '@/stores/collection-store'
 import { cn } from '@/lib/utils'
@@ -15,20 +15,15 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { CardFace } from '@/features/cards/components/card-face'
 import { type Card } from '@/features/cards/data/card'
-import { type Matchup, newMatchup } from '../data/matchups'
+import {
+  MATCHUP_FIELDS,
+  MATCHUP_TURNS,
+  type Matchup,
+  newMatchup,
+} from '../data/matchups'
 import { DECK_SIZE, deckSize } from '../data/rules'
+import { matchupPrompt } from '../lib/matchup-prompt'
 import { dangerPill, pill } from './pill'
-
-const TURNS = [
-  ['first', 'เล่นก่อน'],
-  ['second', 'เล่นหลัง'],
-] as const
-
-const FIELDS = [
-  ['keep', 'การ์ดที่ควรเก็บ', 'มือเปิดแบบไหนควรเก็บ'],
-  ['watch', 'สิ่งที่ต้องระวัง', 'การ์ดหรือจังหวะอันตรายของเขา'],
-  ['plan', 'แผนการเล่น', 'เล่นอย่างไรให้ชนะเด็คนี้'],
-] as const
 
 function LeaderThumb({ card }: { card: Card | undefined }) {
   if (!card) return null
@@ -125,6 +120,7 @@ function PickDeck({
 
 /** The opposing decks: one tab for each, and the plan against the open one. */
 export function MatchupPanel({
+  deck,
   matchups,
   matchup,
   decks,
@@ -133,6 +129,8 @@ export function MatchupPanel({
   onChange,
   children,
 }: {
+  /** The user's deck, with its unsaved changes. */
+  deck: Deck
   matchups: Matchup[]
   /** The open one. */
   matchup: Matchup | undefined
@@ -192,6 +190,27 @@ export function MatchupPanel({
       all.map((item) => (item.id === matchup.id ? { ...item, ...part } : item))
     )
 
+  const copyPrompt = async () => {
+    if (!linked) {
+      toast.info('ผูกเด็คของคู่แข่งก่อน แล้วจึงคัดลอก prompt ได้')
+      return
+    }
+    if (!deckSize(deck) || !deckSize(linked)) {
+      toast.info(
+        `ใส่การ์ดใน ${deckSize(deck) ? linked.name : deck.name} ก่อน แล้วจึงคัดลอก prompt ได้`
+      )
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(
+        matchupPrompt(deck, linked, matchup, byId)
+      )
+      toast.success('คัดลอก prompt แล้ว นำไปวางใน AI ได้เลย')
+    } catch {
+      toast.error('คัดลอก prompt ไม่สำเร็จ')
+    }
+  }
+
   const remove = () => {
     const index = matchups.indexOf(matchup)
     onChange((all) => all.filter(({ id }) => id !== matchup.id))
@@ -250,7 +269,7 @@ export function MatchupPanel({
             onChange={(event) => update({ name: event.target.value })}
           />
           <div role='group' aria-label='ลำดับการเล่น' className='flex gap-2'>
-            {TURNS.map(([value, text]) => (
+            {MATCHUP_TURNS.map(([value, text]) => (
               <button
                 key={value}
                 type='button'
@@ -281,6 +300,13 @@ export function MatchupPanel({
           </PickDeck>
           <button
             type='button'
+            className={pill()}
+            onClick={() => void copyPrompt()}
+          >
+            <Copy /> คัดลอก prompt ให้ AI
+          </button>
+          <button
+            type='button'
             aria-expanded={showPlan}
             className={pill()}
             onClick={() => setShowPlan(!showPlan)}
@@ -296,7 +322,7 @@ export function MatchupPanel({
         </div>
         {showPlan && (
           <div className='grid gap-3 @xl:grid-cols-3'>
-            {FIELDS.map(([key, label, placeholder]) => (
+            {MATCHUP_FIELDS.map(([key, label, placeholder]) => (
               <div key={key} className='space-y-1'>
                 <label
                   htmlFor={`${fieldId}-${key}`}
