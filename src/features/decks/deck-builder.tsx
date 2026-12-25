@@ -447,6 +447,7 @@ function Editor({ saved }: { saved: Deck }) {
                   })
                 ) : view === 'matchups' ? (
                   <MatchupPanel
+                    deck={deck}
                     matchups={matchups}
                     matchup={matchup}
                     decks={otherDecks}

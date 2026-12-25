@@ -21,6 +21,19 @@ export type Matchup = {
   combos: Combo[]
 }
 
+/** The turn orders and their labels. */
+export const MATCHUP_TURNS = [
+  ['first', 'เล่นก่อน'],
+  ['second', 'เล่นหลัง'],
+] as const
+
+/** The headings of a plan: key, label and what to write there. */
+export const MATCHUP_FIELDS = [
+  ['keep', 'การ์ดที่ควรเก็บ', 'มือเปิดแบบไหนควรเก็บ'],
+  ['watch', 'สิ่งที่ต้องระวัง', 'การ์ดหรือจังหวะอันตรายของเขา'],
+  ['plan', 'แผนการเล่น', 'เล่นอย่างไรให้ชนะเด็คนี้'],
+] as const
+
 export const newMatchup = (
   name: string,
   leaderId: string,

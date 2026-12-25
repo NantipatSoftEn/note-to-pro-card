@@ -7,6 +7,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import '@/styles/index.css'
+import { toast } from 'sonner'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
@@ -317,6 +318,55 @@ it('links a deck to an opponent that was added from a Leader', async () => {
   await expect.element(button('ผูกกับ Kid rush')).toBeVisible()
   await userEvent.click(button('อัปเดตเด็ค'))
   expect(stored()?.matchups).toEqual([{ ...old, deckId }])
+})
+
+it('copies both decks and the plan as a prompt for an AI', async () => {
+  // Real numbers, because the effect texts that ship with the site are used.
+  vi.mocked(fetchCatalog).mockResolvedValue([
+    row('XX01-001', { type: 'Leader', cost: null, counter: null, life: 5 }),
+    row('XX01-002', { name: 'Koby' }),
+    row('OP05-051', { name: 'Borsalino' }),
+  ])
+  const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+  const info = vi.spyOn(toast, 'info')
+  const deckId = useCollection.getState().createDeck({
+    name: 'Blue foe',
+    leaderId: 'XX01-001',
+    cards: { 'OP05-051': 3 },
+  })
+  await open({
+    name: 'Navy',
+    leaderId: 'XX01-001',
+    cards: { 'XX01-002': 4 },
+    matchups: [
+      { ...newMatchup('Foe', '', deckId), turn: 'second', plan: 'กดดันเร็ว' },
+      newMatchup('Unlinked', 'XX01-001'),
+    ],
+  })
+  await userEvent.click(button(/^เจอเด็คอื่น/))
+  // Changes that are not saved yet count too.
+  await userEvent.fill(page.getByLabelText('สิ่งที่ต้องระวัง'), 'บล็อกเกอร์')
+  await userEvent.click(button('คัดลอก prompt ให้ AI'))
+  expect(copy).toHaveBeenCalledTimes(1)
+  const prompt = copy.mock.calls[0][0]
+  const [, mine, foe, notes, answer] = prompt.split('\n\n')
+  expect(mine).toContain('## เด็คของฉัน: Navy (4 ใบ)')
+  expect(mine).toContain('ลีดเดอร์: XX01-001')
+  expect(mine).toContain('4x XX01-002 Koby | Character | Blue | Cost 1')
+  expect(foe).toContain('## เด็คของคู่แข่ง: Blue foe (3 ใบ)')
+  expect(foe).toMatch(/3x OP05-051 Borsalino .*\n {2}\[On Play\]/)
+  expect(notes).toContain('- ลำดับการเล่น: เล่นหลัง')
+  expect(notes).toContain('- สิ่งที่ต้องระวัง: บล็อกเกอร์')
+  expect(notes).toContain('- แผนการเล่น: กดดันเร็ว')
+  expect(notes).not.toContain('การ์ดที่ควรเก็บ')
+  expect(answer).toContain('2. การ์ดที่ควรเก็บ')
+
+  await userEvent.click(button(/Unlinked$/))
+  await userEvent.click(button('คัดลอก prompt ให้ AI'))
+  expect(info).toHaveBeenCalledWith(expect.stringContaining('ผูกเด็ค'))
+  expect(copy).toHaveBeenCalledTimes(1)
+  copy.mockRestore()
+  info.mockRestore()
 })
 
 it('shows what the effects in the deck do and marks their cards', async () => {
