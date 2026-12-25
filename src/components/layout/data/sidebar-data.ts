@@ -1,4 +1,5 @@
 import {
+  BookOpenText,
   Layers,
   NotebookPen,
   Palette,
@@ -18,6 +19,7 @@ const sidebarData: SidebarData = {
         { title: 'โน้ตของฉัน', url: '/notes', icon: NotebookPen },
         { title: 'เด็คของฉัน', url: '/decks', icon: Layers },
         { title: 'ฝึกปิดเกม', url: '/lethal', icon: Swords },
+        { title: 'บทความ', url: '/articles', icon: BookOpenText },
       ],
     },
     {
