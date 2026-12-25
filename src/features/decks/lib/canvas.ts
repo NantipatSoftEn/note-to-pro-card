@@ -7,10 +7,19 @@ export const MUTED = '#636363'
 
 export type Font = (size: number, weight?: number) => string
 
+/** The weights that the pictures use. Each one is a font file of its own. */
+const WEIGHTS = [400, 600, 700]
+
 /** The font of the page, once it is ready to draw with. */
 export async function pageFont(): Promise<Font> {
-  await document.fonts.ready
   const family = getComputedStyle(document.body).fontFamily
+  // A canvas does not wait for fonts, and the page may not have used them all.
+  // Without a connection, the picture is drawn in the fallback font.
+  await Promise.allSettled(
+    WEIGHTS.map((weight) =>
+      document.fonts.load(`${weight} 16px ${family}`, 'กA')
+    )
+  )
   return (size, weight = 400) => `${weight} ${size}px ${family}`
 }
 

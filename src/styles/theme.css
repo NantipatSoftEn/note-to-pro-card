@@ -78,7 +78,7 @@
 
 @theme inline {
   /* One typeface everywhere. It has its own Thai letters. */
-  --font-sans: 'Google Sans', sans-serif;
+  --font-sans: 'Sarabun', sans-serif;
   --font-mono: var(--font-sans);
 
   --radius-sm: calc(var(--radius) - 4px);
