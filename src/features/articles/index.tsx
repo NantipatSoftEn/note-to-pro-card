@@ -1,6 +1,7 @@
+import { useRef } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Pencil, Plus } from 'lucide-react'
+import { FileUp, Pencil, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Main } from '@/components/layout/main'
@@ -8,8 +9,9 @@ import { useSession } from '@/features/account/session'
 import { CardFace } from '@/features/cards/components/card-face'
 import { PageHeader } from '@/features/cards/components/page-header'
 import { useCards } from '@/features/cards/data/use-cards'
-import { createArticle } from './articles-api'
+import { createArticle, importArticle } from './articles-api'
 import { ArticleStatus } from './components/article-status'
+import { parseArticleFile } from './import-file'
 import { ARTICLES_KEY, useArticles } from './use-articles'
 
 export function Articles() {
@@ -26,6 +28,21 @@ export function Articles() {
     },
     onError: () => toast.error('สร้างบทความไม่สำเร็จ ลองใหม่อีกครั้ง'),
   })
+  const fileInput = useRef<HTMLInputElement>(null)
+  const importFile = useMutation({
+    mutationFn: async (file: File) => {
+      const article = parseArticleFile(await file.text(), file.name)
+      if (article.chapters.length === 0) throw new Error('The file is empty')
+      return importArticle(article)
+    },
+    onSuccess: async (articleId) => {
+      await queryClient.invalidateQueries({ queryKey: ARTICLES_KEY })
+      toast.success('นำเข้าบทความแล้ว')
+      await navigate({ to: '/articles/$articleId', params: { articleId } })
+    },
+    onError: () =>
+      toast.error('นำเข้าไม่สำเร็จ ตรวจไฟล์ว่ามีเนื้อหา แล้วลองใหม่อีกครั้ง'),
+  })
 
   return (
     <>
@@ -39,9 +56,34 @@ export function Articles() {
             </p>
           </div>
           {isOwner && (
-            <Button disabled={create.isPending} onClick={() => create.mutate()}>
-              <Plus /> เขียนบทความ
-            </Button>
+            <div className='flex flex-wrap gap-2'>
+              <input
+                ref={fileInput}
+                type='file'
+                accept='.md,text/markdown'
+                aria-label='ไฟล์บทความ'
+                className='hidden'
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  // Lets the same file be picked again.
+                  event.target.value = ''
+                  if (file) importFile.mutate(file)
+                }}
+              />
+              <Button
+                variant='outline'
+                disabled={importFile.isPending}
+                onClick={() => fileInput.current?.click()}
+              >
+                <FileUp /> นำเข้าไฟล์
+              </Button>
+              <Button
+                disabled={create.isPending}
+                onClick={() => create.mutate()}
+              >
+                <Plus /> เขียนบทความ
+              </Button>
+            </div>
           )}
         </div>
         <ArticleStatus query={articles} />

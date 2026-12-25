@@ -18,6 +18,7 @@ import {
   type Article,
   fetchArticles,
   fetchChapter,
+  importArticle,
   saveChapter,
 } from './articles-api'
 import { ChapterForm } from './edit-article'
@@ -35,6 +36,7 @@ vi.mock(import('./articles-api'), async (original) => ({
   ...(await original()),
   fetchArticles: vi.fn(),
   fetchChapter: vi.fn(),
+  importArticle: vi.fn(),
   saveChapter: vi.fn(),
 }))
 
@@ -119,6 +121,30 @@ it('offers writing to the owner only', async () => {
   await expect
     .element(getByRole('button', { name: 'เขียนบทความ' }))
     .toBeInTheDocument()
+})
+
+it('imports a file with one chapter for each heading', async () => {
+  useSession.setState({ isOwner: true })
+  vi.mocked(importArticle).mockResolvedValue('a1')
+  const { getByLabelText } = await show(<Articles />)
+  const text =
+    '---\r\ntitle: ไกด์: ใหม่\r\nsource: https://example.com/a\r\ncover: XX01-002\r\n---\r\n' +
+    '# บทแรก\r\n## หัวข้อย่อย\r\nเนื้อหา\r\n\r\n# บทสอง\r\nจบ\r\n'
+  await userEvent.upload(
+    getByLabelText('ไฟล์บทความ'),
+    new File([text], 'guide.md', { type: 'text/markdown' })
+  )
+  await vi.waitFor(() => expect(importArticle).toHaveBeenCalled())
+  expect(vi.mocked(importArticle).mock.calls[0][0]).toEqual({
+    title: 'ไกด์: ใหม่',
+    summary: '',
+    source_url: 'https://example.com/a',
+    cover_card_id: 'XX01-002',
+    chapters: [
+      { title: 'บทแรก', body: '## หัวข้อย่อย\nเนื้อหา' },
+      { title: 'บทสอง', body: 'จบ' },
+    ],
+  })
 })
 
 it('shows the first chapter with its cards and opens the next one', async () => {

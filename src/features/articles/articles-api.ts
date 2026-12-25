@@ -60,6 +60,33 @@ export async function createArticle(title: string): Promise<string> {
   return data.id
 }
 
+/** Adds an article together with its chapters, or nothing at all. */
+export async function importArticle({
+  chapters,
+  ...details
+}: ArticleDetails & { chapters: Omit<Chapter, 'id'>[] }): Promise<string> {
+  const { data, error } = await client()
+    .from('articles')
+    .insert(details)
+    .select('id')
+    .single()
+  if (error) throw error
+  const added = await client()
+    .from('article_chapters')
+    .insert(
+      chapters.map((chapter, index) => ({
+        ...chapter,
+        article_id: data.id,
+        position: index + 1,
+      }))
+    )
+  if (added.error) {
+    await deleteArticle(data.id)
+    throw added.error
+  }
+  return data.id
+}
+
 export async function saveArticle(id: string, details: ArticleDetails) {
   const { data, error } = await client()
     .from('articles')
