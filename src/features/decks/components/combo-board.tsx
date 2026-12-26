@@ -15,6 +15,7 @@ import {
   useInternalNode,
   useReactFlow,
   useReactFlowStoreApi,
+  useConnectionStore,
 } from '@xyflow/react'
 import '@xyflow/react/base.css'
 import { ArrowRight, GripHorizontal, Info, Star, Trash2, X } from 'lucide-react'
@@ -23,6 +24,7 @@ import { cn } from '@/lib/utils'
 import { CardFace } from '@/features/cards/components/card-face'
 import {
   addCard,
+  addDon,
   addFrame,
   addLink,
   boardColor,
@@ -33,15 +35,18 @@ import {
   copyItems,
   type Combo,
   type ComboCard,
+  type ComboDon,
   type ComboFrame,
   type ComboLink,
   type ComboNote,
+  donBox,
   linkEnds,
   lockedIds,
   moveItems,
   NOTE_WIDTH,
   pasteItems,
   removeItems,
+  settleDons,
   updateItem,
 } from '../data/combos'
 import { useBoardClip } from './board-clip'
@@ -54,14 +59,15 @@ import {
   useBoard,
 } from './board-context'
 import { ColorPicker } from './color-picker'
-import { CARD_DRAG, FOE_DRAG } from './combo-tray'
+import { CARD_DRAG, DON_DRAG, FOE_DRAG } from './combo-tray'
 import { CopyBar } from './copy-bar'
+import { type DonNode, DonOnBoard } from './don-on-board'
 import { DrawFrame } from './draw-frame'
 import { type FrameNode, FrameOnBoard } from './frame-on-board'
 
 type CardNode = Node<{ item: ComboCard }, 'card'>
 type NoteNode = Node<{ item: ComboNote }, 'note'>
-type BoardNode = CardNode | NoteNode | FrameNode
+type BoardNode = CardNode | NoteNode | FrameNode | DonNode
 type LinkEdge = Edge<{ item: ComboLink }, 'link'>
 
 function CardOnBoard({ data: { item }, selected }: NodeProps<CardNode>) {
@@ -324,7 +330,12 @@ function LinkOnBoard({
   )
 }
 
-const nodeTypes = { card: CardOnBoard, note: NoteOnBoard, frame: FrameOnBoard }
+const nodeTypes = {
+  card: CardOnBoard,
+  note: NoteOnBoard,
+  frame: FrameOnBoard,
+  don: DonOnBoard,
+}
 const edgeTypes = { link: LinkOnBoard }
 
 /** React Flow raises a selected node by this much. */
@@ -351,7 +362,11 @@ export function ComboBoard({
   // An empty board would wait for its first card and then move it away from
   // where it was dropped.
   const [fitAtStart] = useState(
-    combo.cards.length + combo.notes.length + (combo.frames?.length ?? 0) > 0
+    combo.cards.length +
+      combo.notes.length +
+      (combo.frames?.length ?? 0) +
+      (combo.dons?.length ?? 0) >
+      0
   )
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [sizes, setSizes] = useState<
@@ -359,6 +374,11 @@ export function ComboBoard({
   >({})
 
   const wrapper = useRef<HTMLDivElement>(null)
+  /** Whether an arrow is being drawn, by a drag or with two taps. */
+  const connecting = useConnectionStore(
+    (state) =>
+      state.connection.inProgress || state.connectionClickStartHandle !== null
+  )
   /** Whether a drag marks an area, and taps add to what is selected. */
   const [picking, setPicking] = useState(false)
   const locked = useMemo(() => lockedIds(combo), [combo])
@@ -376,7 +396,11 @@ export function ComboBoard({
         i - frames.length - (selected.has(id) ? SELECTED_RISE : 0),
       ])
     )
-    const common = ({ id, x, y }: ComboCard | ComboNote | ComboFrame) => ({
+    const common = ({
+      id,
+      x,
+      y,
+    }: ComboCard | ComboNote | ComboFrame | ComboDon) => ({
       id,
       position: { x, y },
       measured: sizes[id],
@@ -402,11 +426,21 @@ export function ComboBoard({
       ...combo.notes.map(
         (item): BoardNode => ({ ...common(item), type: 'note', data: { item } })
       ),
+      ...(combo.dons ?? []).map(
+        (item): BoardNode => ({
+          ...common(item),
+          // Rises with its card, to stay on top of it.
+          zIndex: item.on && selected.has(item.on) ? SELECTED_RISE : 0,
+          type: 'don',
+          data: { item },
+        })
+      ),
     ]
   }, [
     combo.cards,
     combo.notes,
     combo.frames,
+    combo.dons,
     sizes,
     selected,
     locked,
@@ -551,8 +585,11 @@ export function ComboBoard({
       dragged.map(({ id }) => id)
     )
   }
-  const stopDrag = () => {
+  const stopDrag = (dragged: { id: string }[]) => {
     carried.current = undefined
+    const ids = dragged.map(({ id }) => id)
+    if (combo.dons?.some(({ id }) => ids.includes(id)))
+      onChange((current) => settleDons(current, ids))
   }
 
   return (
@@ -561,7 +598,12 @@ export function ComboBoard({
         ref={wrapper}
         aria-label={`บอร์ด ${combo.name}`}
         // The area that was marked must not cover the cards in it.
-        className='[--xy-background-color:transparent] [--xy-edge-stroke-selected:var(--foreground)] [--xy-edge-stroke:var(--foreground)] [&_.react-flow\_\_nodesselection-rect]:pointer-events-none!'
+        className={cn(
+          String.raw`[--xy-background-color:transparent] [--xy-edge-stroke-selected:var(--foreground)] [--xy-edge-stroke:var(--foreground)] [&_.react-flow\_\_nodesselection-rect]:pointer-events-none!`,
+          // An arrow must reach the card under a pile.
+          connecting &&
+            String.raw`[&_.react-flow\_\_node-don]:pointer-events-none!`
+        )}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
@@ -586,8 +628,10 @@ export function ComboBoard({
           startDrag(dragged.length > 0 ? dragged : [node])
         }
         onSelectionDragStart={(_, dragged) => startDrag(dragged)}
-        onNodeDragStop={stopDrag}
-        onSelectionDragStop={stopDrag}
+        onNodeDragStop={(_, node, dragged) =>
+          stopDrag(dragged.length > 0 ? dragged : [node])
+        }
+        onSelectionDragStop={(_, dragged) => stopDrag(dragged)}
         onNodesChange={(changes) => {
           // A box also moves when it is resized by its upper or left side, and
           // then it leaves what is inside in place.
@@ -633,19 +677,38 @@ export function ComboBoard({
         onDragOver={(event) => {
           if (readOnly) return
           const { types } = event.dataTransfer
-          if (!types.includes(CARD_DRAG) && !types.includes(FOE_DRAG)) return
+          if (![CARD_DRAG, FOE_DRAG, DON_DRAG].some((t) => types.includes(t)))
+            return
           event.preventDefault()
           event.dataTransfer.dropEffect = 'copy'
         }}
         onDrop={(event) => {
           const foeId = event.dataTransfer.getData(FOE_DRAG)
           const cardId = foeId || event.dataTransfer.getData(CARD_DRAG)
-          if (!cardId) return
+          const isDon = event.dataTransfer.types.includes(DON_DRAG)
+          if (!cardId && !isDon) return
           event.preventDefault()
           const { x, y } = screenToFlowPosition({
             x: event.clientX,
             y: event.clientY,
           })
+          if (isDon) {
+            const id = crypto.randomUUID()
+            const { width, height } = donBox({
+              x: 0,
+              y: 0,
+              count: 1,
+              rested: false,
+            })
+            const at = {
+              x: Math.round(x - width / 2),
+              y: Math.round(y - height / 2),
+            }
+            onChange((current) => addDon(current, at, id))
+            // Opens the buttons for the number.
+            setSelected(new Set([id]))
+            return
+          }
           const { width, height } = cardSize(false)
           onChange((current) =>
             addCard(

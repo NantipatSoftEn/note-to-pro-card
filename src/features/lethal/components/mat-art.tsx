@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils'
+import { DON_RAYS } from '../data/don-art'
 
 /** The back of a deck card. Drawn here, so it carries no one's artwork. */
 export function CardBack({ className }: { className?: string }) {
@@ -64,11 +65,7 @@ export function DonCard({
         </g>
       ) : (
         <>
-          <path
-            d='M25 35L4 6h6zM25 35L17 4h5zM25 35L30 4h5zM25 35L41 6h5zM25 35L4 24v5zM25 35L46 24v5zM25 35L4 64h6zM25 35L17 66h5zM25 35L30 66h5zM25 35L41 64h5zM25 35L4 42v5zM25 35L46 42v5z'
-            fill='#111'
-            opacity='0.55'
-          />
+          <path d={DON_RAYS} fill='#111' opacity='0.55' />
           <rect x='3' y='25' width='44' height='20' fill='#fff' />
           <text
             x='25'

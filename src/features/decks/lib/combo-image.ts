@@ -1,9 +1,14 @@
 import { type Card } from '@/features/cards/data/card'
+import { DON_RAYS } from '@/features/lethal/data/don-art'
 import {
   boardColor,
   type Box,
   cardSize,
   type Combo,
+  type ComboDon,
+  DON_POWER,
+  donBox,
+  donSpots,
   linkEnds,
   NOTE_WIDTH,
 } from '../data/combos'
@@ -71,6 +76,41 @@ function drawArrow(context: CanvasRenderingContext2D, from: Box, to: Box) {
   return { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
 }
 
+function drawDon(context: CanvasRenderingContext2D, don: ComboDon, font: Font) {
+  for (const spot of donSpots(don)) {
+    context.save()
+    context.translate(spot.x + spot.width / 2, spot.y + spot.height / 2)
+    if (don.rested) context.rotate(Math.PI / 2)
+    // The card is drawn 50 by 70, as on the page.
+    const scale = Math.max(spot.width, spot.height) / 70
+    context.scale(scale, scale)
+    context.translate(-25, -35)
+    context.fillStyle = '#ffffff'
+    context.strokeStyle = '#d9a441'
+    context.lineWidth = 1.5
+    context.beginPath()
+    context.roundRect(0.75, 0.75, 48.5, 68.5, 4)
+    context.fill()
+    context.stroke()
+    context.fillStyle = 'rgb(17 17 17 / 0.55)'
+    context.fill(new Path2D(DON_RAYS))
+    context.fillStyle = '#ffffff'
+    context.fillRect(3, 25, 44, 20)
+    context.fillStyle = '#111111'
+    context.font = `italic ${font(15, 700)}`
+    context.textAlign = 'center'
+    context.fillText('DON!!', 25, 40.5, 42)
+    context.restore()
+  }
+  const { x, y, width, height } = donBox(don)
+  const power = don.on ? `  +${don.count * DON_POWER}` : ''
+  drawLabel(context, `×${don.count}${power}`, x + width / 2, y + height, {
+    fill: INK,
+    ink: '#ffffff',
+    font: font(13, 700),
+  })
+}
+
 function noteLines(
   context: CanvasRenderingContext2D,
   text: string,
@@ -105,7 +145,8 @@ export async function drawComboImage(
   const frames = [...(combo.frames ?? [])].sort(
     (a, b) => b.width * b.height - a.width * a.height
   )
-  const boxes: Box[] = [...cards, ...notes, ...frames]
+  const dons = combo.dons ?? []
+  const boxes: Box[] = [...cards, ...notes, ...frames, ...dons.map(donBox)]
   const left = Math.min(...boxes.map((box) => box.x))
   const top = Math.min(...boxes.map((box) => box.y))
   const right = Math.max(...boxes.map((box) => box.x + box.width))
@@ -183,6 +224,8 @@ export async function drawComboImage(
     const [start, end] = [boxOf.get(from), boxOf.get(to)]
     return start && end ? [{ text, ...drawArrow(context, start, end) }] : []
   })
+
+  for (const don of dons) drawDon(context, don, font)
 
   for (const note of notes) {
     context.fillStyle = boardColor(note.color).paper

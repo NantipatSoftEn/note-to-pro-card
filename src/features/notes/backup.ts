@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { type CollectionData } from '@/stores/collection-store'
 import { CARD_COLORS, CARD_TYPES } from '@/features/cards/data/card'
 import { idbEntries, idbSet } from '@/features/cards/lib/idb'
-import { BOARD_COLOR_IDS } from '@/features/decks/data/combos'
+import { BOARD_COLOR_IDS, DON_MAX } from '@/features/decks/data/combos'
 import { puzzleSchema } from '@/features/lethal/data/puzzle'
 
 const cardSchema = z.object({
@@ -60,6 +60,16 @@ const comboSchema = z.object({
         name: z.string(),
         color: z.enum(BOARD_COLOR_IDS),
         locked: z.boolean(),
+      })
+    )
+    .optional(),
+  dons: z
+    .array(
+      z.object({
+        ...at,
+        count: z.number().int().min(1).max(DON_MAX),
+        rested: z.boolean(),
+        on: z.string().optional(),
       })
     )
     .optional(),

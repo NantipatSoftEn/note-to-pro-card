@@ -68,6 +68,7 @@ export function ComboPanel({
       </div>
     )
 
+  const isEmpty = combo.cards.length === 0 && !combo.dons?.length
   const remove = () => {
     const index = combos.indexOf(combo)
     onChange((all) => all.filter(({ id }) => id !== combo.id))
@@ -144,7 +145,7 @@ export function ComboPanel({
       drawing={drawing}
       onDrawn={() => setDrawing(false)}
     >
-      {combo.cards.length === 0 && !drawing && (
+      {isEmpty && !drawing && (
         <p className='pointer-events-none absolute inset-0 grid place-items-center p-8 text-center text-sm text-muted-foreground'>
           ลากการ์ดมาวางตรงนี้ หรือแตะการ์ดเพื่อวาง
         </p>
@@ -179,7 +180,7 @@ export function ComboPanel({
         <button
           type='button'
           className={pill()}
-          disabled={combo.cards.length === 0}
+          disabled={isEmpty}
           onClick={() => void saveImage()}
         >
           <ImageDown /> บันทึกเป็นรูป
@@ -197,7 +198,8 @@ export function ComboPanel({
       <p className='border-t px-3 py-2 text-xs text-muted-foreground'>
         กดดาวเพื่อตั้งเป็นคีย์การ์ด · ลากปุ่มลูกศรไปหาการ์ดอีกใบเพื่อโยงเส้น
         หรือแตะลูกศรแล้วแตะการ์ดปลายทาง · กดที่เส้นเพื่อพิมพ์ข้อความ ·
-        กดตีกรอบแล้วลากบนบอร์ดเพื่อจัดกลุ่ม ลากกรอบแล้วของข้างในไปด้วย
+        กดตีกรอบแล้วลากบนบอร์ดเพื่อจัดกลุ่ม ลากกรอบแล้วของข้างในไปด้วย ·
+        วางกองด้งบนการ์ดเพื่อติดด้ง แตะกองด้งเพื่อใส่จำนวน
       </p>
       {/* Not modal, so that messages and card details over it still work. */}
       <DialogPrimitive.Root open={full} onOpenChange={setFull} modal={false}>

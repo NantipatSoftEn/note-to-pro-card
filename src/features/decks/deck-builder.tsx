@@ -383,6 +383,19 @@ function Editor({
     })
   }
 
+  /** Places something from the tray, once there is a board for it. */
+  const onBoard = (place: () => void) => {
+    if (!comboEditor.combo || (view === 'matchups' && !matchup)) {
+      toast.info(
+        view === 'matchups' && !matchup
+          ? 'เพิ่มเด็คคู่แข่งก่อน'
+          : 'กด "คอมโบใหม่" เพื่อสร้างบอร์ดก่อน'
+      )
+      return
+    }
+    place()
+    setPanel('deck')
+  }
   const tray = (className: string) => (
     <BoardTray
       leader={leader}
@@ -396,18 +409,10 @@ function Editor({
           cards,
         }
       }
-      onPlace={(cardId, foe) => {
-        if (!comboEditor.combo || (view === 'matchups' && !matchup)) {
-          toast.info(
-            view === 'matchups' && !matchup
-              ? 'เพิ่มเด็คคู่แข่งก่อน'
-              : 'กด "คอมโบใหม่" เพื่อสร้างบอร์ดก่อน'
-          )
-          return
-        }
-        comboEditor.placeCard(cardId, foe)
-        setPanel('deck')
-      }}
+      onPlace={(cardId, foe) =>
+        onBoard(() => comboEditor.placeCard(cardId, foe))
+      }
+      onPlaceDon={() => onBoard(comboEditor.placeDon)}
       className={className}
     />
   )
