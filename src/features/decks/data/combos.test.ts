@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   addCard,
+  addDon,
   addFrame,
   addLink,
   copyItems,
+  donBox,
+  donSpots,
   type Combo,
   freeSpot,
   linkEnds,
@@ -12,6 +15,7 @@ import {
   newCombo,
   pasteItems,
   removeItems,
+  settleDons,
   updateItem,
 } from './combos'
 
@@ -144,5 +148,48 @@ describe('copy and paste', () => {
     )
     const pasted = pasteItems(locked, copyItems(locked, ['f']), view)
     expect(lockedIds(pasted.combo)).toEqual(new Set(['f', 'a']))
+  })
+})
+
+describe('DON!! piles', () => {
+  const board = addDon(combo, { x: 20, y: 20 }, 'd')
+  const placeOf = ({ dons }: Combo) => dons?.map(({ x, y, on }) => [x, y, on])
+
+  it('go with the card they are placed on, until they are taken off', () => {
+    expect(placeOf(board)).toEqual([[20, 20, 'a']])
+    const moved = moveItems(board, [{ id: 'a', position: { x: 50, y: 10 } }])
+    expect(placeOf(moved)).toEqual([[70, 30, 'a']])
+    const pulled = settleDons(
+      moveItems(moved, [{ id: 'd', position: { x: 70, y: 400 } }]),
+      ['d']
+    )
+    expect(placeOf(pulled)).toEqual([[70, 400, undefined]])
+    expect(removeItems(board, ['a']).dons).toEqual([])
+    expect(removeItems(pulled, ['a']).dons).toHaveLength(1)
+  })
+
+  it('follow a card in a group box once, and are locked with it', () => {
+    const box = { x: -10, y: -10, width: 220, height: 300 }
+    const framed = addFrame(board, 'f', box)
+    const moved = moveItems(framed, [{ id: 'f', position: { x: 30, y: -10 } }])
+    expect(placeOf(moved)).toEqual([[60, 20, 'a']])
+    const locked = updateItem(framed, 'f', { locked: true })
+    expect(lockedIds(locked)).toEqual(new Set(['f', 'a', 'd']))
+  })
+
+  it('are copied with their card', () => {
+    const view = { x: -100, y: -100, width: 800, height: 600 }
+    const pasted = pasteItems(board, copyItems(board, ['a']), view).combo
+    expect(placeOf(pasted)?.[1]).toEqual([60, 60, pasted.cards[2].id])
+  })
+
+  it('grow with their number and turn when rested', () => {
+    const don = { x: 0, y: 0, count: 3, rested: false }
+    expect(donSpots(don)).toHaveLength(3)
+    expect(donBox(don)).toEqual({ x: 0, y: 0, width: 88, height: 84 })
+    expect(donBox({ ...don, rested: true })).toMatchObject({
+      width: 112,
+      height: 60,
+    })
   })
 })

@@ -1,6 +1,7 @@
 import { useReactFlow, useReactFlowStoreApi } from '@xyflow/react'
 import {
   addCard,
+  addDon,
   addNote,
   type Combo,
   freeSpot,
@@ -62,5 +63,6 @@ export function useComboEditor(
     placeCard: (cardId: string, foe: boolean) =>
       place((current, at) => addCard(current, cardId, at, foe)),
     placeNote: () => place(addNote),
+    placeDon: () => place((current, at) => addDon(current, at)),
   }
 }

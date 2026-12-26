@@ -2,11 +2,14 @@ import { useRef, useState } from 'react'
 import { CardFace } from '@/features/cards/components/card-face'
 import { CardHover } from '@/features/cards/components/card-hover'
 import { type Card } from '@/features/cards/data/card'
+import { DonCard } from '@/features/lethal/components/mat-art'
 
 /** What a dragged card carries to the board: its card number. */
 export const CARD_DRAG = 'application/x-card-id'
 /** The same for a card of the opponent. */
 export const FOE_DRAG = 'application/x-foe-card-id'
+/** The same for a pile of DON!!, which carries nothing else. */
+export const DON_DRAG = 'application/x-don'
 
 /** A card to choose, with its copies when it is in the deck. */
 export type TrayCard = {
@@ -22,6 +25,7 @@ export function ComboTray({
   cards,
   foe = false,
   onPlace,
+  onPlaceDon,
   className,
 }: {
   label: string
@@ -31,6 +35,7 @@ export function ComboTray({
   /** Whether these are the opponent's cards. */
   foe?: boolean
   onPlace: (cardId: string) => void
+  onPlaceDon: () => void
   className?: string
 }) {
   const [dragging, setDragging] = useState(false)
@@ -41,6 +46,33 @@ export function ComboTray({
     )
   return (
     <ul aria-label={label} className={className}>
+      <li className='shrink-0'>
+        <button
+          type='button'
+          draggable
+          aria-label='วางกองด้งบนบอร์ด'
+          title='กองด้ง วางบนการ์ดเพื่อติดด้งให้การ์ดนั้น'
+          className='relative block aspect-[5/7] w-full cursor-grab rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing'
+          onClick={onPlaceDon}
+          onDragStart={(event) => {
+            event.dataTransfer.setData(DON_DRAG, 'don')
+            event.dataTransfer.effectAllowed = 'copy'
+          }}
+        >
+          {[
+            'start-0 top-0',
+            'start-[11%] top-[11%]',
+            'start-[22%] top-[22%]',
+          ].map((place) => (
+            <span
+              key={place}
+              className={`pointer-events-none absolute size-[78%] drop-shadow-sm ${place}`}
+            >
+              <DonCard />
+            </span>
+          ))}
+        </button>
+      </li>
       {cards.map(({ id, card, copies }) => (
         <li key={id} className='shrink-0'>
           <CardHover card={card} hidden={dragging}>

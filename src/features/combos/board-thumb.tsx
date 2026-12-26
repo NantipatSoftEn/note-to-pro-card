@@ -5,6 +5,8 @@ import {
   type Box,
   cardBox,
   type Combo,
+  donBox,
+  donSpots,
   linkEnds,
   noteBox,
 } from '@/features/decks/data/combos'
@@ -42,7 +44,13 @@ export function BoardThumb({
   const frames = [...(combo.frames ?? [])].sort(
     (a, b) => b.width * b.height - a.width * a.height
   )
-  const boxes = [...cards.values(), ...combo.notes.map(noteBox), ...frames]
+  const dons = combo.dons ?? []
+  const boxes = [
+    ...cards.values(),
+    ...combo.notes.map(noteBox),
+    ...frames,
+    ...dons.map(donBox),
+  ]
   if (boxes.length === 0)
     return (
       <div className='grid aspect-[16/10] place-items-center rounded-md bg-muted text-sm text-muted-foreground'>
@@ -115,6 +123,13 @@ export function BoardThumb({
             />
           )
         })}
+        {dons.map((don) => (
+          <g key={don.id} fill='#fff' stroke='#d9a441' strokeWidth={3}>
+            {donSpots(don).map((spot) => (
+              <rect key={spot.x} {...spot} rx={5} />
+            ))}
+          </g>
+        ))}
         {combo.notes.map((note) => (
           <rect
             key={note.id}

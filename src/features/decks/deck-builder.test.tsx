@@ -302,6 +302,51 @@ it('groups cards in a box that moves, changes colour and locks', async () => {
   ])
 })
 
+it('gives a pile of DON!! to a card and changes its number', async () => {
+  const { stored } = await open({
+    name: 'Navy',
+    leaderId: 'XX01-001',
+    cards: { 'XX01-002': 4 },
+    combos: [
+      {
+        ...newCombo('Hit'),
+        cards: [{ id: 'a', cardId: 'XX01-002', x: 0, y: 0, key: false }],
+      },
+    ],
+  })
+  await userEvent.click(button(/^คอมโบ/))
+  const koby = page.getByRole('group', { name: 'Koby การ์ดรอง' })
+  await userEvent.dragAndDrop(button('วางกองด้งบนบอร์ด').first(), koby)
+  const group = page.getByRole('group', { name: /^ด้ง/ })
+  await expect.element(group.getByText('+1000')).toBeVisible()
+  await userEvent.click(button('เพิ่มด้ง'))
+  await expect.element(group.getByText('+2000')).toBeVisible()
+  await userEvent.fill(page.getByLabelText('จำนวนด้ง'), '25')
+  await expect.element(group.getByText('+10000')).toBeVisible()
+  await expect.element(button('เพิ่มด้ง')).toBeDisabled()
+  await userEvent.fill(page.getByLabelText('จำนวนด้ง'), '4')
+  await userEvent.click(button('ด้งนอน'))
+  const pile = page.getByRole('group', { name: 'ด้งนอน 4 ใบ' })
+  await expect.element(pile).toBeVisible()
+  await userEvent.click(button('อัปเดตเด็ค'))
+  expect(stored()!.combos![0].dons).toMatchObject([
+    { count: 4, rested: true, on: 'a' },
+  ])
+
+  // The card takes its pile along.
+  const before = pile.element().getBoundingClientRect()
+  await userEvent.dragAndDrop(koby, koby, {
+    sourcePosition: { x: 60, y: 15 },
+    targetPosition: { x: 60, y: 95 },
+    steps: 5,
+  })
+  expect(pile.element().getBoundingClientRect().y).toBeGreaterThan(
+    before.y + 40
+  )
+  await userEvent.click(button('เอา Koby ออกจากบอร์ด'))
+  await expect.element(pile).not.toBeInTheDocument()
+})
+
 it('picks several cards and pastes them on another board', async () => {
   const combo = {
     ...newCombo('Hit'),

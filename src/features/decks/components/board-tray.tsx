@@ -27,10 +27,12 @@ const withLeader = (leader: Card | undefined, rows: Rows): TrayCard[] => [
 function FoeTray({
   foe: { leader, cards },
   onPlace,
+  onPlaceDon,
   className,
 }: {
   foe: Foe
   onPlace: (cardId: string) => void
+  onPlaceDon: () => void
   className?: string
 }) {
   const [query, setQuery] = useState('')
@@ -69,6 +71,7 @@ function FoeTray({
         cards={shown}
         foe
         onPlace={onPlace}
+        onPlaceDon={onPlaceDon}
         className={className}
       />
     </>
@@ -81,12 +84,14 @@ export function BoardTray({
   rows,
   foe,
   onPlace,
+  onPlaceDon,
   className,
 }: {
   leader: Card | undefined
   rows: Rows
   foe?: Foe
   onPlace: (cardId: string, foe: boolean) => void
+  onPlaceDon: () => void
   className?: string
 }) {
   const [side, setSide] = useState<'own' | 'foe'>('own')
@@ -123,6 +128,7 @@ export function BoardTray({
           cards={withLeader(foe.leader, foe.rows)}
           foe
           onPlace={(cardId) => onPlace(cardId, true)}
+          onPlaceDon={onPlaceDon}
           className={className}
         />
       ) : foe && side === 'foe' ? (
@@ -131,6 +137,7 @@ export function BoardTray({
           key={foe.leader?.id}
           foe={foe}
           onPlace={(cardId) => onPlace(cardId, true)}
+          onPlaceDon={onPlaceDon}
           className={className}
         />
       ) : (
@@ -139,6 +146,7 @@ export function BoardTray({
           empty='ใส่การ์ดในเด็คก่อน แล้วค่อยมาจัดคอมโบ'
           cards={withLeader(leader, rows)}
           onPlace={(cardId) => onPlace(cardId, false)}
+          onPlaceDon={onPlaceDon}
           className={className}
         />
       )}

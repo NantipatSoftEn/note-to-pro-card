@@ -25,6 +25,18 @@ export type ComboFrame = {
   /** Whether the box and what lies inside it are held in place. */
   locked: boolean
 } & Box
+/** A pile of DON!! cards, drawn as many times as it counts. */
+export type ComboDon = {
+  id: string
+  x: number
+  y: number
+  /** From 1 to DON_MAX. */
+  count: number
+  /** Whether the whole pile is turned sideways, as used DON!! is. */
+  rested: boolean
+  /** The board id of the card it is given to, which it moves with. */
+  on?: string
+}
 /** An arrow from one card on the board to another, by their ids. */
 export type ComboLink = { id: string; from: string; to: string; text: string }
 
@@ -37,6 +49,8 @@ export type Combo = {
   links: ComboLink[]
   /** Missing in combos from before there were group boxes. */
   frames?: ComboFrame[]
+  /** Missing in combos from before there were DON!! piles. */
+  dons?: ComboDon[]
 }
 
 export type Box = { x: number; y: number; width: number; height: number }
@@ -69,6 +83,12 @@ const NOTE_HEIGHT = 80
 export const FRAME_MIN = { width: 220, height: 120 }
 const KEY_SIZE = { width: 150, height: 210 }
 const SUPPORT_SIZE = { width: 120, height: 168 }
+export const DON_MAX = 10
+/** The power that one given DON!! adds. */
+export const DON_POWER = 1000
+const DON_SIZE = { width: 60, height: 84 }
+/** How much of each DON!! stays in sight under the next one. */
+const DON_STEP = 14
 /** Room between cards that are placed without a drag, for the arrows. */
 const GAP = 70
 /** How far a copy lies from the first one, both ways. */
@@ -112,6 +132,23 @@ export const addNote = (combo: Combo, at: Point): Combo => ({
   ],
 })
 
+/** Adds a pile of one DON!!, given to the card that it is placed on. */
+export const addDon = (
+  combo: Combo,
+  at: Point,
+  id: string = crypto.randomUUID()
+): Combo =>
+  settleDons(
+    {
+      ...combo,
+      dons: [
+        ...(combo.dons ?? []),
+        { id, x: at.x, y: at.y, count: 1, rested: false },
+      ],
+    },
+    [id]
+  )
+
 export const addFrame = (combo: Combo, id: string, box: Box): Combo => ({
   ...combo,
   frames: [
@@ -132,15 +169,56 @@ export const noteBox = ({ x, y }: ComboNote): Box => ({
   height: NOTE_HEIGHT,
 })
 
-/** The ids of cards and notes with their middle in a box, and of boxes in it. */
+/** Where each DON!! of a pile lies, from the lowest to the top one. */
+export function donSpots({ x, y, count, rested }: Omit<ComboDon, 'id'>): Box[] {
+  const { width, height } = DON_SIZE
+  const size = rested ? { width: height, height: width } : DON_SIZE
+  return Array.from({ length: count }, (_, i) => ({
+    x: x + i * DON_STEP,
+    y,
+    ...size,
+  }))
+}
+export function donBox(don: Omit<ComboDon, 'id'>): Box {
+  const spots = donSpots(don)
+  const top = spots[spots.length - 1]
+  return { ...spots[0], width: top.x + top.width - don.x }
+}
+
+const contains = (box: Box, { x, y }: Point) =>
+  x >= box.x && y >= box.y && x <= box.x + box.width && y <= box.y + box.height
+
+/** Gives these piles to the cards they lie on, or takes them off the cards. */
+export function settleDons(combo: Combo, ids: string[]): Combo {
+  const placed = new Set(ids)
+  if (!combo.dons?.some(({ id }) => placed.has(id))) return combo
+  return {
+    ...combo,
+    dons: combo.dons.map((don) => {
+      if (!placed.has(don.id)) return don
+      const { on, ...free } = don
+      const under = combo.cards.filter((card) =>
+        contains(cardBox(card), middle(donBox(don)))
+      )
+      const card = under.find(({ id }) => id === on) ?? under.at(-1)
+      return card ? { ...free, on: card.id } : free
+    }),
+  }
+}
+
+/**
+ * The ids of cards, notes and piles with their middle in a box, and of boxes
+ * in it. A pile on a card is where its card is.
+ */
 export function insideFrame(combo: Combo, frame: ComboFrame): string[] {
-  const holds = ({ x, y }: Point) =>
-    x >= frame.x &&
-    y >= frame.y &&
-    x <= frame.x + frame.width &&
-    y <= frame.y + frame.height
+  const holds = (point: Point) => contains(frame, point)
+  const cards = combo.cards.filter((card) => holds(middle(cardBox(card))))
+  const cardIds = new Set(cards.map(({ id }) => id))
   return [
-    ...combo.cards.filter((card) => holds(middle(cardBox(card)))),
+    ...cards,
+    ...(combo.dons ?? []).filter((don) =>
+      don.on ? cardIds.has(don.on) : holds(middle(donBox(don)))
+    ),
     ...combo.notes.filter((note) => holds(middle(noteBox(note)))),
     ...(combo.frames ?? []).filter(
       (item) =>
@@ -174,7 +252,7 @@ export function carriedBy(combo: Combo, ids: string[]): string[] {
 
 /**
  * Puts items at new places. The carried ones, which are those inside a moved
- * box, go the same way as that box.
+ * box, go the same way as that box. A pile on a card goes with its card.
  */
 export function moveItems(
   combo: Combo,
@@ -198,11 +276,23 @@ export function moveItems(
       y: item.y + goal.y - lead.y,
     }
   }
+  const cards = combo.cards.map(move)
+  const moveDon = (don: ComboDon): ComboDon => {
+    const index = combo.cards.findIndex(({ id }) => id === don.on)
+    if (to.has(don.id) || index < 0) return move(don)
+    const [before, after] = [combo.cards[index], cards[index]]
+    return {
+      ...don,
+      x: don.x + after.x - before.x,
+      y: don.y + after.y - before.y,
+    }
+  }
   return {
     ...combo,
-    cards: combo.cards.map(move),
+    cards,
     notes: combo.notes.map(move),
     ...(combo.frames && { frames: combo.frames.map(move) }),
+    ...(combo.dons && { dons: combo.dons.map(moveDon) }),
   }
 }
 
@@ -232,12 +322,15 @@ const change = <T extends { id: string }>(
   part: Partial<T>
 ): T[] => items.map((item) => (item.id === id ? { ...item, ...part } : item))
 
-/** Changes the card, note, arrow or box with this id. */
+/** Changes the card, note, arrow, box or pile with this id. */
 export const updateItem = (
   combo: Combo,
   id: string,
   part: Partial<
-    Pick<ComboCard, 'key'> & Pick<ComboNote, 'text'> & Omit<ComboFrame, 'id'>
+    Pick<ComboCard, 'key'> &
+      Pick<ComboNote, 'text'> &
+      Omit<ComboFrame, 'id'> &
+      Pick<ComboDon, 'count' | 'rested'>
   >
 ): Combo => ({
   ...combo,
@@ -245,9 +338,10 @@ export const updateItem = (
   notes: change(combo.notes, id, part),
   links: change(combo.links, id, part),
   ...(combo.frames && { frames: change(combo.frames, id, part) }),
+  ...(combo.dons && { dons: change(combo.dons, id, part) }),
 })
 
-/** Removes items, and the arrows of removed cards. A box leaves its content. */
+/** Removes items, and the arrows and piles of removed cards. A box leaves its content. */
 export function removeItems(combo: Combo, ids: string[]): Combo {
   const gone = new Set(ids)
   return {
@@ -260,18 +354,23 @@ export function removeItems(combo: Combo, ids: string[]): Combo {
     ...(combo.frames && {
       frames: combo.frames.filter(({ id }) => !gone.has(id)),
     }),
+    ...(combo.dons && {
+      dons: combo.dons.filter(
+        ({ id, on }) => !gone.has(id) && !(on && gone.has(on))
+      ),
+    }),
   }
 }
 
 /** Copied items of a board, with the places they had on it. */
 export type BoardClip = Required<
-  Pick<Combo, 'cards' | 'notes' | 'links' | 'frames'>
+  Pick<Combo, 'cards' | 'notes' | 'links' | 'frames' | 'dons'>
 >
 
-export const clipSize = ({ cards, notes, frames }: BoardClip) =>
-  cards.length + notes.length + frames.length
+export const clipSize = ({ cards, notes, frames, dons }: BoardClip) =>
+  cards.length + notes.length + frames.length + dons.length
 
-/** The items with these ids, what is in their boxes, and arrows between them. */
+/** The items with these ids, what is in or on them, and arrows between them. */
 export function copyItems(combo: Combo, ids: Iterable<string>): BoardClip {
   const taken = new Set(ids)
   const frames = combo.frames ?? []
@@ -285,6 +384,9 @@ export function copyItems(combo: Combo, ids: Iterable<string>): BoardClip {
       ({ from, to }) => taken.has(from) && taken.has(to)
     ),
     frames: frames.filter(isTaken),
+    dons: (combo.dons ?? []).filter(
+      ({ id, on }) => taken.has(id) || (on !== undefined && taken.has(on))
+    ),
   }
 }
 
@@ -300,6 +402,7 @@ export function pasteItems(
   const boxes = [
     ...clip.cards.map(cardBox),
     ...clip.notes.map(noteBox),
+    ...clip.dons.map(donBox),
     ...clip.frames,
   ]
   const x = Math.min(...boxes.map((box) => box.x))
@@ -319,17 +422,19 @@ export function pasteItems(
       }
 
   const newIds = new Map(
-    [...clip.cards, ...clip.notes, ...clip.frames].map(({ id }) => [
-      id,
-      crypto.randomUUID() as string,
-    ])
+    [...clip.cards, ...clip.notes, ...clip.frames, ...clip.dons].map(
+      ({ id }) => [id, crypto.randomUUID() as string]
+    )
   )
   const newId = (id: string) => newIds.get(id) ?? id
   const ids = [...newIds.values()]
   const taken = new Set(
-    [...combo.cards, ...combo.notes, ...(combo.frames ?? [])].map(
-      (item) => `${item.x},${item.y}`
-    )
+    [
+      ...combo.cards,
+      ...combo.notes,
+      ...(combo.frames ?? []),
+      ...(combo.dons ?? []),
+    ].map((item) => `${item.x},${item.y}`)
   )
   for (let step = 0; ; step += PASTE_STEP) {
     const by = { x: start.x + step, y: start.y + step }
@@ -346,9 +451,19 @@ export function pasteItems(
       ...put(frame),
       locked: false,
     }))
-    if ([...cards, ...notes, ...frames].some((i) => taken.has(`${i.x},${i.y}`)))
+    // The card of a pile may not have been copied with it.
+    const dons = clip.dons.map((don) => {
+      const { on, ...free } = put(don)
+      const card = on && newIds.get(on)
+      return card ? { ...free, on: card } : free
+    })
+    if (
+      [...cards, ...notes, ...frames, ...dons].some((i) =>
+        taken.has(`${i.x},${i.y}`)
+      )
+    )
       continue
-    const next: Combo = {
+    const added: Combo = {
       ...combo,
       cards: [...combo.cards, ...cards],
       notes: [...combo.notes, ...notes],
@@ -364,7 +479,14 @@ export function pasteItems(
       ...((combo.frames || frames.length > 0) && {
         frames: [...(combo.frames ?? []), ...frames],
       }),
+      ...((combo.dons || dons.length > 0) && {
+        dons: [...(combo.dons ?? []), ...dons],
+      }),
     }
+    const next = settleDons(
+      added,
+      dons.flatMap((don) => ('on' in don ? [] : [don.id]))
+    )
     const locked = lockedIds(next)
     // In a locked box, the copies could not be moved.
     if (ids.some((id) => locked.has(id))) continue
@@ -381,7 +503,7 @@ export function freeSpot(combo: Combo, view: Box): Point {
   const stepX = KEY_SIZE.width + GAP
   const stepY = KEY_SIZE.height + GAP / 2
   const columns = Math.max(1, Math.floor((view.width - GAP / 2) / stepX))
-  const taken = [...combo.cards, ...combo.notes]
+  const taken = [...combo.cards, ...combo.notes, ...(combo.dons ?? [])]
   const locked = (combo.frames ?? []).filter((frame) => frame.locked)
   for (let i = 0; ; i++) {
     const x = Math.round(view.x + GAP / 2 + (i % columns) * stepX)
