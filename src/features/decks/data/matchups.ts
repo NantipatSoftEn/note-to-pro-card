@@ -5,7 +5,7 @@ export type Matchup = {
   id: string
   name: string
   /**
-   * The user's own deck that stands for the opponent. Missing in matchups that
+   * The private or shared deck that stands for the opponent. Missing in matchups that
    * were added from a Leader. The deck may have been deleted since.
    */
   deckId?: string

@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { useCollection } from '@/stores/collection-store'
 import { type CardsClient, readAll, supabase } from '@/lib/supabase'
 import { endSession, useSession } from '@/features/account/session'
+import { finishMoves, rescueMatchups } from '@/features/decks/lib/move-decks'
 import {
   type Rows,
   collectionToRows,
@@ -39,7 +40,14 @@ function toServer({ matchups: _, ...row }: Rows['decks'][number]) {
   return row
 }
 
+/** The account whose moves to the shared list are finished on this device. */
+let movedFor: string | null = null
+
 async function syncOnce(target: CardsClient) {
+  const { userId } = useSession.getState()
+  const moving = userId && movedFor !== userId ? userId : null
+  // The sync can remove decks that another device has moved.
+  if (moving) await rescueMatchups(moving)
   const remote = await pull(target)
   // Read this device's data after the wait, so that no edit made since is lost.
   const local = collectionToRows(useCollection.getState())
@@ -51,6 +59,10 @@ async function syncOnce(target: CardsClient) {
     if (rows.length === 0) continue
     const { error } = await target.from(table).upsert(rows)
     if (error) throw error
+  }
+  if (moving) {
+    await finishMoves(moving)
+    movedFor = moving
   }
 }
 

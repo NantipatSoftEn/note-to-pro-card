@@ -121,13 +121,13 @@ it('saves changes only when asked', async () => {
 it('asks before leaving with unsaved changes', async () => {
   const { stored } = await open({ name: 'Navy', leaderId: 'XX01-001' })
   await userEvent.click(button('Garp XX01-003'))
-  await userEvent.click(page.getByRole('link', { name: 'เด็คของฉัน' }))
+  await userEvent.click(page.getByRole('link', { name: 'เด็คส่วนตัว' }))
   await userEvent.click(button('อยู่ต่อ'))
   await expect
     .element(page.getByRole('group', { name: 'Garp ×1' }))
     .toBeInTheDocument()
 
-  await userEvent.click(page.getByRole('link', { name: 'เด็คของฉัน' }))
+  await userEvent.click(page.getByRole('link', { name: 'เด็คส่วนตัว' }))
   await userEvent.click(button('ออกโดยไม่บันทึก'))
   await expect.element(page.getByText('deck list')).toBeInTheDocument()
   expect(stored()?.cards).toEqual({})
@@ -292,7 +292,7 @@ it('keeps a plan and boards against decks of my own', async () => {
 
   // Without the deck its last Leader stays, and all cards can be searched.
   deleteDeck(kidId)
-  await expect.element(button('ผูกเด็คของฉัน')).toBeVisible()
+  await expect.element(button('ผูกเด็ค')).toBeVisible()
   await expect
     .element(page.getByLabelText('ค้นหาการ์ดคู่แข่ง').first())
     .toBeVisible()
@@ -313,7 +313,7 @@ it('links a deck to an opponent that was added from a Leader', async () => {
     matchups: [old],
   })
   await userEvent.click(button(/^เจอเด็คอื่น/))
-  await userEvent.click(button('ผูกเด็คของฉัน'))
+  await userEvent.click(button('ผูกเด็ค'))
   await userEvent.click(button(/Kid rush 0\/50 ใบ$/))
   await expect.element(button('ผูกกับ Kid rush')).toBeVisible()
   await userEvent.click(button('อัปเดตเด็ค'))

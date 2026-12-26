@@ -34,7 +34,7 @@ function LeaderThumb({ card }: { card: Card | undefined }) {
   )
 }
 
-/** Chooses one of the user's own decks to stand for the opponent. */
+/** Chooses a private or shared deck to stand for the opponent. */
 function PickDeck({
   decks,
   byId,
@@ -60,7 +60,7 @@ function PickDeck({
         </DialogHeader>
         {decks.length > 0 ? (
           <ul
-            aria-label='เด็คของฉัน'
+            aria-label='เด็คทั้งหมด'
             className='grid min-h-0 gap-2 overflow-y-auto p-1 sm:grid-cols-2'
           >
             {decks.map((deck) => {
@@ -99,7 +99,7 @@ function PickDeck({
           </ul>
         ) : (
           <p className='py-6 text-center text-sm text-muted-foreground'>
-            ยังไม่มีเด็คอื่นในเด็คของฉัน
+            ยังไม่มีเด็คอื่นในเว็บ
           </p>
         )}
         <p className='text-sm text-muted-foreground'>
@@ -110,7 +110,7 @@ function PickDeck({
             // Leaving can ask about unsaved changes, in a dialog of its own.
             onClick={() => setOpen(false)}
           >
-            ไปสร้างในเด็คของฉัน
+            ไปสร้างที่หน้าเด็ค
           </Link>
         </p>
       </DialogContent>
@@ -134,7 +134,7 @@ export function MatchupPanel({
   matchups: Matchup[]
   /** The open one. */
   matchup: Matchup | undefined
-  /** The user's other decks, to choose opponents from. */
+  /** The other private and shared decks, to choose opponents from. */
   decks: Deck[]
   byId: Map<string, Card>
   onOpenId: (id: string) => void
@@ -167,13 +167,13 @@ export function MatchupPanel({
       <div className='flex flex-1 flex-col items-center justify-center gap-3 p-10 text-center'>
         <p className='font-semibold'>ยังไม่มีเด็คคู่แข่ง</p>
         <p className='max-w-sm text-sm text-muted-foreground'>
-          เลือกเด็คที่เจอบ่อยจากเด็คของฉัน
+          เลือกเด็คที่เจอบ่อยจากเด็คทุกคนหรือเด็คส่วนตัว
           แล้วจดวิธีสู้และจัดคอมโบแยกไว้ทีละเด็ค
         </p>
         <PickDeck
           decks={decks}
           byId={byId}
-          description='เลือกจากเด็คของฉัน แล้วแก้ชื่อที่ใช้ในหน้านี้ทีหลังได้'
+          description='เลือกจากเด็คทุกคนหรือเด็คส่วนตัว แล้วแก้ชื่อที่ใช้ในหน้านี้ทีหลังได้'
           onPick={add}
         >
           <button type='button' className={pill(true)}>
@@ -251,7 +251,7 @@ export function MatchupPanel({
         <PickDeck
           decks={decks}
           byId={byId}
-          description='เลือกจากเด็คของฉัน แล้วแก้ชื่อที่ใช้ในหน้านี้ทีหลังได้'
+          description='เลือกจากเด็คทุกคนหรือเด็คส่วนตัว แล้วแก้ชื่อที่ใช้ในหน้านี้ทีหลังได้'
           onPick={add}
         >
           <button type='button' className={pill()}>
@@ -294,7 +294,7 @@ export function MatchupPanel({
             <button type='button' className={pill(false, 'max-w-56')}>
               <Link2 />
               <span className='truncate'>
-                {linked ? `ผูกกับ ${linked.name}` : 'ผูกเด็คของฉัน'}
+                {linked ? `ผูกกับ ${linked.name}` : 'ผูกเด็ค'}
               </span>
             </button>
           </PickDeck>

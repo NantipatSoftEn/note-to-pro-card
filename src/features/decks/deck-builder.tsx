@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getRouteApi,
   Link,
+  Navigate,
   useBlocker,
   useNavigate,
 } from '@tanstack/react-router'
@@ -24,6 +26,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Main } from '@/components/layout/main'
+import { useSession } from '@/features/account/session'
 import { CardSheet } from '@/features/cards/components/card-sheet'
 import {
   CardDataStatus,
@@ -40,6 +43,7 @@ import { DeckToolbar } from './components/deck-toolbar'
 import { MatchupPanel } from './components/matchup-panel'
 import { pill } from './components/pill'
 import { ShareDeck } from './components/share-deck'
+import { ShareWithEveryone } from './components/share-with-everyone'
 import { type Combo } from './data/combos'
 import { type Matchup } from './data/matchups'
 import {
@@ -51,6 +55,18 @@ import {
   sameDeck,
 } from './data/rules'
 import { useComboEditor } from './lib/use-combo-editor'
+import {
+  DeckChangedError,
+  type DeckContent,
+  DeckGoneError,
+  deleteSharedDeck,
+  fetchSharedDeck,
+  saveSharedDeck,
+  type SharedDeck,
+  SHARED_DECKS_KEY,
+  sharedDeckKey,
+} from './shared-decks-api'
+import { useAllDecks, useSharedDecks } from './use-shared-decks'
 
 const route = getRouteApi('/_authenticated/decks/$deckId')
 
@@ -97,7 +113,13 @@ export function DeckBuilder() {
   const deck = useCollection((state) =>
     state.decks.find((item) => item.id === deckId)
   )
+  const { data: shared } = useSharedDecks()
   if (!deck) {
+    // An old address of a deck that has moved to the shared list.
+    if (shared?.some(({ id }) => id === deckId))
+      return (
+        <Navigate to='/decks/everyone/$deckId' params={{ deckId }} replace />
+      )
     return (
       <>
         <PageHeader />
@@ -116,27 +138,40 @@ export function DeckBuilder() {
   return <DeckEditor key={deck.id} saved={deck} />
 }
 
-export function DeckEditor({ saved }: { saved: Deck }) {
+type EditorProps = {
+  saved: Deck
+  /** The same deck, when all members edit it. */
+  shared?: SharedDeck
+}
+
+export function DeckEditor(props: EditorProps) {
   return (
     // Around both panels, because the left one also places cards on the board.
     <ReactFlowProvider>
-      <Editor saved={saved} />
+      <Editor {...props} />
     </ReactFlowProvider>
   )
 }
 
 /** Edits a copy of the deck. The saved deck changes only on a save. */
-function Editor({ saved }: { saved: Deck }) {
+function Editor({ saved: latest, shared: latestShared }: EditorProps) {
   const updateDeck = useCollection((state) => state.updateDeck)
   const createDeck = useCollection((state) => state.createDeck)
   const deleteDeck = useCollection((state) => state.deleteDeck)
-  const decks = useCollection((state) => state.decks)
+  const decks = useAllDecks()
+  const { userId, isOwner } = useSession()
+  const queryClient = useQueryClient()
   const navigate = useNavigate()
   const cardData = useCards()
   const { cards, byId } = cardData
   const [changes, setChanges] = useState<Partial<Deck>>({})
+  // The version of a shared deck that the changes started from.
+  const [shared, setShared] = useState(latestShared)
+  const saved = shared ?? latest
   const [selected, setSelected] = useState<Card | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [conflict, setConflict] = useState(false)
+  const [sharing, setSharing] = useState(false)
   const [showStats, setShowStats] = useState(true)
   const [highlight, setHighlight] = useState<Highlight | null>(null)
   const [panel, setPanel] = useState('cards')
@@ -146,6 +181,16 @@ function Editor({ saved }: { saved: Deck }) {
 
   const deck = useMemo(() => ({ ...saved, ...changes }), [saved, changes])
   const dirty = !sameDeck(deck, saved)
+  // Another member's save shows at once, but not in the middle of an edit.
+  if (
+    shared &&
+    latestShared &&
+    latestShared.version > shared.version &&
+    !dirty
+  ) {
+    setShared(latestShared)
+    setChanges({})
+  }
   const change = (part: Partial<Deck>) =>
     setChanges((current) => ({ ...current, ...part }))
   const setCopies = (id: string, copies: number) =>
@@ -220,7 +265,7 @@ function Editor({ saved }: { saved: Deck }) {
   }
 
   /** The editable part of the deck. An emptied name keeps the saved one. */
-  const content = () => ({
+  const content = (): DeckContent => ({
     name: deck.name.trim() || saved.name,
     leaderId: deck.leaderId,
     cards: deck.cards,
@@ -229,7 +274,65 @@ function Editor({ saved }: { saved: Deck }) {
     matchups: deck.matchups,
   })
 
+  /** Shows what the server has now, and gives it to the other pages. */
+  const adopt = (next: SharedDeck) => {
+    setShared(next)
+    queryClient.setQueryData(sharedDeckKey(next.id), next)
+    void queryClient.invalidateQueries({ queryKey: SHARED_DECKS_KEY })
+  }
+
+  const saveShared = useMutation({
+    mutationFn: async ({ base }: { base: SharedDeck; sent: Partial<Deck> }) => {
+      // An older read that is still on its way must not replace the answer.
+      await queryClient.cancelQueries({ queryKey: sharedDeckKey(base.id) })
+      return saveSharedDeck(base, content())
+    },
+    onSuccess: (next, { sent }) => {
+      adopt(next)
+      // Keep what was changed during the save.
+      setChanges((current) => (current === sent ? {} : current))
+      toast.success('บันทึกเด็คแล้ว ทุกคนเห็นฉบับนี้')
+    },
+    onError: (error) => {
+      if (error instanceof DeckChangedError) setConflict(true)
+      else toast.error('บันทึกเด็คไม่สำเร็จ ลองใหม่อีกครั้ง')
+    },
+  })
+
+  const loadLatest = useMutation({
+    mutationFn: () => fetchSharedDeck(saved.id),
+    onSuccess: (next) => {
+      adopt(next)
+      setChanges({})
+      setConflict(false)
+    },
+    onError: (error) => {
+      setConflict(false)
+      toast.error(
+        error instanceof DeckGoneError
+          ? 'เด็คนี้ถูกลบไปแล้ว กด "บันทึกเป็นเด็คส่วนตัว" เพื่อเก็บไว้เอง'
+          : 'โหลดเด็คไม่สำเร็จ ลองใหม่อีกครั้ง'
+      )
+    },
+  })
+
+  const removeShared = useMutation({
+    mutationFn: () => deleteSharedDeck(saved.id),
+    onSuccess: () => {
+      leaving.current = true
+      setConfirmDelete(false)
+      void queryClient.invalidateQueries({ queryKey: SHARED_DECKS_KEY })
+      void navigate({ to: '/decks' })
+    },
+    onError: () => toast.error('ลบเด็คไม่สำเร็จ ลองใหม่อีกครั้ง'),
+  })
+
   const save = () => {
+    if (shared) {
+      if (!saveShared.isPending)
+        saveShared.mutate({ base: shared, sent: changes })
+      return
+    }
     updateDeck(saved.id, content())
     setChanges({})
     toast.success('บันทึกเด็คแล้ว')
@@ -242,7 +345,9 @@ function Editor({ saved }: { saved: Deck }) {
       name: name === saved.name ? `${name} (สำเนา)` : name,
     })
     leaving.current = true
-    toast.success('บันทึกเป็นเด็คใหม่แล้ว')
+    toast.success(
+      shared ? 'บันทึกเป็นเด็คส่วนตัวแล้ว' : 'บันทึกเป็นเด็คใหม่แล้ว'
+    )
     void navigate({ to: '/decks/$deckId', params: { deckId } })
   }
 
@@ -312,10 +417,17 @@ function Editor({ saved }: { saved: Deck }) {
       <PageHeader>
         <Link
           to='/decks'
+          search={shared ? {} : { tab: 'private' }}
           className='inline-flex items-center gap-1 text-sm font-medium hover:underline'
         >
-          <ChevronLeft className='size-4' /> เด็คของฉัน
+          <ChevronLeft className='size-4' />{' '}
+          {shared ? 'เด็คทุกคน' : 'เด็คส่วนตัว'}
         </Link>
+        {shared && (
+          <p className='truncate text-sm text-muted-foreground'>
+            เพิ่มโดย {shared.createdByName || 'ไม่ทราบชื่อ'}
+          </p>
+        )}
       </PageHeader>
       <Main
         fluid
@@ -392,6 +504,8 @@ function Editor({ saved }: { saved: Deck }) {
                 <DeckToolbar
                   deck={deck}
                   dirty={dirty}
+                  shared={shared !== undefined}
+                  isSaving={saveShared.isPending}
                   byId={byId}
                   isLoading={cardData.isLoading}
                   showStats={showStats && view === 'cards'}
@@ -406,7 +520,14 @@ function Editor({ saved }: { saved: Deck }) {
                   onClear={clear}
                   onSave={save}
                   onSaveAsNew={saveAsNew}
-                  onDelete={() => setConfirmDelete(true)}
+                  onShareWithEveryone={
+                    shared ? undefined : () => setSharing(true)
+                  }
+                  onDelete={
+                    !shared || isOwner || shared.createdBy === userId
+                      ? () => setConfirmDelete(true)
+                      : undefined
+                  }
                 />
                 <div
                   role='group'
@@ -481,7 +602,13 @@ function Editor({ saved }: { saved: Deck }) {
                         onRemoveLeader={() => change({ leaderId: null })}
                       >
                         {rows.length > 0 && (
-                          <ShareDeck deck={deck} byId={byId}>
+                          <ShareDeck
+                            deck={deck}
+                            byId={byId}
+                            onShareWithEveryone={
+                              shared ? undefined : () => setSharing(true)
+                            }
+                          >
                             <button
                               type='button'
                               className='flex aspect-[5/7] w-full flex-col items-center justify-center gap-2 rounded-md border border-primary bg-primary/10 text-xs font-semibold text-primary transition-colors outline-none hover:bg-primary/20 focus-visible:ring-2 focus-visible:ring-ring'
@@ -547,15 +674,37 @@ function Editor({ saved }: { saved: Deck }) {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title='ลบเด็คนี้?'
-        desc={`"${saved.name}" จะหายไปและกู้คืนไม่ได้`}
+        desc={`"${saved.name}" จะหายไป${shared ? 'จากรายการของสมาชิกทุกคน' : ''}และกู้คืนไม่ได้`}
+        isLoading={removeShared.isPending}
         cancelBtnText='ยกเลิก'
         confirmText='ลบเด็ค'
         destructive
         handleConfirm={() => {
+          if (shared) {
+            removeShared.mutate()
+            return
+          }
           leaving.current = true
-          void navigate({ to: '/decks' })
+          void navigate({ to: '/decks', search: { tab: 'private' } })
           deleteDeck(saved.id)
         }}
+      />
+      <ShareWithEveryone
+        deck={sharing ? { ...saved, ...content() } : null}
+        onClose={() => setSharing(false)}
+        onShared={() => {
+          leaving.current = true
+        }}
+      />
+      <ConfirmDialog
+        open={conflict}
+        onOpenChange={setConflict}
+        title='มีคนแก้หรือลบเด็คนี้ไปแล้ว'
+        desc='ยังไม่ได้บันทึกการแก้ไขของคุณ เพื่อไม่ให้ทับของคนอื่น ถ้าอยากเก็บไว้ให้กลับไปกด "บันทึกเป็นเด็คส่วนตัว" การโหลดฉบับล่าสุดจะทิ้งการแก้ไขของคุณ'
+        cancelBtnText='กลับไปที่ของฉัน'
+        confirmText='โหลดฉบับล่าสุด'
+        isLoading={loadLatest.isPending}
+        handleConfirm={() => loadLatest.mutate()}
       />
       <ConfirmDialog
         open={blocker.status === 'blocked'}

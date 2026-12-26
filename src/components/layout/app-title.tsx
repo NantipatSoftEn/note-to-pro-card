@@ -26,7 +26,7 @@ export function AppTitle() {
               className='grid flex-1 text-start text-sm leading-tight'
             >
               <span className='truncate font-bold'>Note to Pro Card</span>
-              <span className='truncate text-xs'>โน้ตการ์ดและเด็คของฉัน</span>
+              <span className='truncate text-xs'>โน้ตการ์ดและเด็ค</span>
             </Link>
             <ToggleSidebar />
           </div>

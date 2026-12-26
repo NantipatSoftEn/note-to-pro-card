@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { type Deck, useCollection } from '@/stores/collection-store'
+import { type Deck } from '@/stores/collection-store'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -13,6 +13,7 @@ import { CardFace } from '@/features/cards/components/card-face'
 import { CardHover } from '@/features/cards/components/card-hover'
 import { type Card } from '@/features/cards/data/card'
 import { findCards } from '@/features/decks/data/facets'
+import { useAllDecks } from '@/features/decks/use-shared-decks'
 import { fitsZone } from '../data/card-rules'
 import { type Zone } from '../data/puzzle'
 
@@ -33,7 +34,7 @@ export function CardPicker({
   /** Gets an empty number for a card that is not named. */
   onPick: (cardId: string) => void
 }) {
-  const decks = useCollection((state) => state.decks)
+  const decks = useAllDecks()
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(PAGE)
   const deck: Deck | undefined = decks.find(({ id }) => id === deckId)
