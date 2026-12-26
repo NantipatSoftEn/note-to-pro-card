@@ -22,7 +22,8 @@ pnpm run dev
 
 - The whole site needs a sign-in with email and password, and only addresses in
   `cards.members` get in. See [Setup](#setup).
-- Cards and picture links come from the `cards.catalog` table in Supabase. Effect
+- Cards and picture links come from the `cards.catalog` table in Supabase. Each
+  browser keeps a copy for a day, so a change can take that long to show. Effect
   text is in `src/features/cards/data/effects.json`. After a new set comes out, run
   `node scripts/update-effects.mjs` to refresh it from
   [optcgapi.com](https://optcgapi.com).
@@ -45,7 +46,10 @@ pnpm run dev
 - The banned list is `BAN_LIST` in `src/features/decks/data/rules.ts`. Update it
   when the official list changes.
 - Pictures are in the public `card-pictures` bucket in Supabase Storage, one
-  `<card number>.webp` per card, copied from optcgapi.com. A few cards that are not
+  `<card number>.webp` (600 px wide) per card, copied from optcgapi.com, and a copy
+  360 px wide in `small/`. The pages show the small one to save bandwidth, and the
+  saved deck and combo images use the large one. Upload both with a long
+  `cache-control`; a card without a small one shows the large one. A few cards that are not
   there still link to oplaytcg.com, which refuses requests from the deployed site.
   A user's own photo is shown instead when there is one, and a text card when there
   is no picture. This is an unofficial fan project and is not affiliated with
