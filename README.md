@@ -20,7 +20,7 @@ pnpm run dev
 
 ## How it works
 
-- The whole site needs a sign-in with email and password, and only addresses in
+- The site, except shared articles, needs a sign-in with email and password, and only addresses in
   `cards.members` get in. See [Setup](#setup).
 - Cards and picture links come from the `cards.catalog` table in Supabase. Each
   browser keeps a copy for a day, so a change can take that long to show. Effect
@@ -41,6 +41,10 @@ pnpm run dev
 - Articles (`src/features/articles`) are Markdown in `cards.articles` and
   `cards.article_chapters`, not in the repository. A picture whose address is a card
   number, such as `![4](OP09-093)`, shows that card.
+- The owner can share an article at `/share/<token>`, whole or only its first
+  chapter, and visitors read it without an account through two database functions.
+  `api/share.ts` runs on Vercel and puts the title and cover card in that page, for
+  the previews in LINE and Facebook. On another host the link works without them.
 - Videos (`src/features/videos`) are links in `cards.videos` that all members share.
   The browser asks YouTube's oEmbed address for the name and channel, with no key.
 - The banned list is `BAN_LIST` in `src/features/decks/data/rules.ts`. Update it

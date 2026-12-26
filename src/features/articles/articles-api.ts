@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import { type CatalogRow } from '@/features/cards/data/card'
 
 export type ArticleDetails = {
   title: string
@@ -153,4 +154,82 @@ export async function swapChapters(a: ChapterLink, b: ChapterLink) {
     assertChanged(data)
   }
   await Promise.all([move(a.id, b.position), move(b.id, a.position)])
+}
+
+export type Share = {
+  token: string
+  /** Whether every chapter is open, or only the first one. */
+  whole: boolean
+}
+
+/** How the article is shared, or null when it is not. */
+export async function fetchShare(articleId: string): Promise<Share | null> {
+  const { data, error } = await client()
+    .from('article_shares')
+    .select('token,whole')
+    .eq('article_id', articleId)
+    .maybeSingle()
+  if (error) throw error
+  return data
+}
+
+/** Makes a new link. The database chooses its token. */
+export async function startShare(articleId: string, whole: boolean) {
+  const { error } = await client()
+    .from('article_shares')
+    .insert({ article_id: articleId, whole })
+  if (error) throw error
+}
+
+export async function changeShare(articleId: string, whole: boolean) {
+  const { data, error } = await client()
+    .from('article_shares')
+    .update({ whole })
+    .eq('article_id', articleId)
+    .select('article_id')
+  if (error) throw error
+  assertChanged(data)
+}
+
+/** Ends the link for good. */
+export async function stopShare(articleId: string) {
+  const { data, error } = await client()
+    .from('article_shares')
+    .delete()
+    .eq('article_id', articleId)
+    .select('article_id')
+  if (error) throw error
+  assertChanged(data)
+}
+
+export type SharedArticle = Pick<
+  Article,
+  'id' | 'title' | 'summary' | 'source_url'
+> & { chapters: (ChapterLink & { open: boolean })[] }
+export type SharedChapter = Chapter & {
+  /** The cards that the text shows. Visitors can't read the catalog. */
+  cards: CatalogRow[]
+}
+
+/** What a link opens, without an account. Null when it does not work. */
+export async function fetchSharedArticle(
+  token: string
+): Promise<SharedArticle | null> {
+  const { data, error } = await client().rpc('shared_article', {
+    share_token: token,
+  })
+  if (error) throw error
+  return data
+}
+
+export async function fetchSharedChapter(
+  token: string,
+  chapterId: string
+): Promise<SharedChapter | null> {
+  const { data, error } = await client().rpc('shared_chapter', {
+    share_token: token,
+    chapter_id: chapterId,
+  })
+  if (error) throw error
+  return data
 }
