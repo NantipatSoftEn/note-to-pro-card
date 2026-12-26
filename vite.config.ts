@@ -21,6 +21,16 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
+  // Only the root route uses these. When they are found in the middle of a test
+  // run, Vite reloads the page and the test file that is open fails.
+  optimizeDeps: {
+    include: [
+      '@tanstack/react-query-devtools',
+      '@tanstack/react-router-devtools',
+      'react-dom/client',
+      'react-top-loading-bar',
+    ],
+  },
   test: {
     silent: 'passed-only',
     unstubEnvs: true,
