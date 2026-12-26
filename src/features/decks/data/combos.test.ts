@@ -1,12 +1,16 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   addCard,
+  addFrame,
   addLink,
   type Combo,
   freeSpot,
   linkEnds,
+  lockedIds,
+  moveItems,
   newCombo,
   removeItems,
+  updateItem,
 } from './combos'
 
 const card = (id: string, x = 0) => ({
@@ -49,4 +53,45 @@ it('linkEnds runs from edge to edge', () => {
     { x: 100, y: 50 },
     { x: 300, y: 50 },
   ])
+})
+
+describe('group boxes', () => {
+  // Around card a only.
+  const framed = addFrame(combo, 'f', {
+    x: -10,
+    y: -10,
+    width: 220,
+    height: 300,
+  })
+  const xOf = (board: Combo) => board.cards.map(({ x }) => x)
+  const move = (board: Combo, x: number) =>
+    moveItems(board, [{ id: 'f', position: { x, y: -10 } }])
+
+  it('takes along what is inside, and nothing it passes over', () => {
+    expect(xOf(move(framed, 40))).toEqual([50, 300])
+    // A drag names its cards at the start, also once b is inside too.
+    const passed = moveItems(
+      updateItem(framed, 'b', { x: 60 }),
+      [{ id: 'f', position: { x: 40, y: -10 } }],
+      ['a']
+    )
+    expect(xOf(passed)).toEqual([50, 60])
+  })
+
+  it('leaves a locked box inside it where it is', () => {
+    const outer = { x: -50, y: -50, width: 800, height: 500 }
+    const locked = updateItem(addFrame(framed, 'g', outer), 'f', {
+      locked: true,
+    })
+    expect(lockedIds(locked)).toEqual(new Set(['f', 'a']))
+    const moved = moveItems(locked, [{ id: 'g', position: { x: 0, y: -50 } }])
+    expect(xOf(moved)).toEqual([0, 350])
+    expect(moved.frames?.map(({ x }) => x)).toEqual([-10, 0])
+  })
+
+  it('keeps the cards when the box is removed', () => {
+    const left = removeItems(framed, ['f'])
+    expect(left.frames).toEqual([])
+    expect(left.cards).toHaveLength(2)
+  })
 })

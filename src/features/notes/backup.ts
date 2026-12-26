@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { type CollectionData } from '@/stores/collection-store'
 import { CARD_COLORS, CARD_TYPES } from '@/features/cards/data/card'
 import { idbEntries, idbSet } from '@/features/cards/lib/idb'
+import { BOARD_COLOR_IDS } from '@/features/decks/data/combos'
 import { puzzleSchema } from '@/features/lethal/data/puzzle'
 
 const cardSchema = z.object({
@@ -35,7 +36,13 @@ const comboSchema = z.object({
       foe: z.boolean().optional(),
     })
   ),
-  notes: z.array(z.object({ ...at, text: z.string() })),
+  notes: z.array(
+    z.object({
+      ...at,
+      text: z.string(),
+      color: z.enum(BOARD_COLOR_IDS).optional(),
+    })
+  ),
   links: z.array(
     z.object({
       id: z.string(),
@@ -44,6 +51,18 @@ const comboSchema = z.object({
       text: z.string(),
     })
   ),
+  frames: z
+    .array(
+      z.object({
+        ...at,
+        width: z.number(),
+        height: z.number(),
+        name: z.string(),
+        color: z.enum(BOARD_COLOR_IDS),
+        locked: z.boolean(),
+      })
+    )
+    .optional(),
 })
 
 const matchupSchema = z.object({

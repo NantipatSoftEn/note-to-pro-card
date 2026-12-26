@@ -110,6 +110,7 @@ function Copies({
 
 export function DeckBuilder() {
   const { deckId } = route.useParams()
+  const { combo } = route.useSearch()
   const deck = useCollection((state) =>
     state.decks.find((item) => item.id === deckId)
   )
@@ -118,7 +119,12 @@ export function DeckBuilder() {
     // An old address of a deck that has moved to the shared list.
     if (shared?.some(({ id }) => id === deckId))
       return (
-        <Navigate to='/decks/everyone/$deckId' params={{ deckId }} replace />
+        <Navigate
+          to='/decks/everyone/$deckId'
+          params={{ deckId }}
+          search={{ combo }}
+          replace
+        />
       )
     return (
       <>
@@ -135,13 +141,15 @@ export function DeckBuilder() {
     )
   }
   // A new key drops the unsaved changes of the deck that was open before.
-  return <DeckEditor key={deck.id} saved={deck} />
+  return <DeckEditor key={deck.id} saved={deck} openCombo={combo} />
 }
 
 type EditorProps = {
   saved: Deck
   /** The same deck, when all members edit it. */
   shared?: SharedDeck
+  /** The id of the board to start with, of the deck or of a matchup. */
+  openCombo?: string
 }
 
 export function DeckEditor(props: EditorProps) {
@@ -154,7 +162,11 @@ export function DeckEditor(props: EditorProps) {
 }
 
 /** Edits a copy of the deck. The saved deck changes only on a save. */
-function Editor({ saved: latest, shared: latestShared }: EditorProps) {
+function Editor({
+  saved: latest,
+  shared: latestShared,
+  openCombo,
+}: EditorProps) {
   const updateDeck = useCollection((state) => state.updateDeck)
   const createDeck = useCollection((state) => state.createDeck)
   const deleteDeck = useCollection((state) => state.deleteDeck)
@@ -174,10 +186,21 @@ function Editor({ saved: latest, shared: latestShared }: EditorProps) {
   const [sharing, setSharing] = useState(false)
   const [showStats, setShowStats] = useState(true)
   const [highlight, setHighlight] = useState<Highlight | null>(null)
-  const [panel, setPanel] = useState('cards')
-  const [view, setView] = useState<'cards' | 'combos' | 'matchups'>('cards')
-  const [comboId, setComboId] = useState<string | null>(null)
-  const [matchupId, setMatchupId] = useState<string | null>(null)
+  const [start] = useState(() => {
+    const has = (combos: Combo[] = []) =>
+      combos.some(({ id }) => id === openCombo)
+    const matchup = latest.matchups?.find(({ combos }) => has(combos))
+    const view = matchup
+      ? ('matchups' as const)
+      : has(latest.combos)
+        ? ('combos' as const)
+        : ('cards' as const)
+    return { view, matchupId: matchup?.id ?? null }
+  })
+  const [panel, setPanel] = useState(start.view === 'cards' ? 'cards' : 'deck')
+  const [view, setView] = useState<'cards' | 'combos' | 'matchups'>(start.view)
+  const [comboId, setComboId] = useState<string | null>(openCombo ?? null)
+  const [matchupId, setMatchupId] = useState(start.matchupId)
 
   const deck = useMemo(() => ({ ...saved, ...changes }), [saved, changes])
   const dirty = !sameDeck(deck, saved)

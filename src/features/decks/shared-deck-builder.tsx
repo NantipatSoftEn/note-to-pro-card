@@ -11,11 +11,19 @@ const route = getRouteApi('/_authenticated/decks/everyone/$deckId')
 /** The deck builder for a deck that all members edit. */
 export function SharedDeckBuilder() {
   const { deckId } = route.useParams()
+  const { combo } = route.useSearch()
   const deck = useSharedDeck(deckId)
   // Data that was read once stays when a later read fails, so that nobody
   // loses unsaved changes to a deck that was deleted meanwhile.
   if (deck.data)
-    return <DeckEditor key={deckId} saved={deck.data} shared={deck.data} />
+    return (
+      <DeckEditor
+        key={deckId}
+        saved={deck.data}
+        shared={deck.data}
+        openCombo={combo}
+      />
+    )
   return (
     <>
       <PageHeader />

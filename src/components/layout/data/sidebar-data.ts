@@ -7,6 +7,7 @@ import {
   SquarePlay,
   Swords,
   Users,
+  Workflow,
 } from 'lucide-react'
 import { useSession } from '@/features/account/session'
 import { type SidebarData } from '../types'
@@ -19,6 +20,7 @@ const sidebarData: SidebarData = {
         { title: 'คลังการ์ด', url: '/cards', icon: SquareLibrary },
         { title: 'โน้ตของฉัน', url: '/notes', icon: NotebookPen },
         { title: 'เด็ค', url: '/decks', icon: Layers },
+        { title: 'รายการคอมโบ', url: '/combos', icon: Workflow },
         { title: 'ฝึกปิดเกม', url: '/lethal', icon: Swords },
         { title: 'บทความ', url: '/articles', icon: BookOpenText },
         { title: 'วิดีโอ', url: '/videos', icon: SquarePlay },

@@ -35,6 +35,8 @@ const LIST_COLUMNS =
 const COLUMNS = `${LIST_COLUMNS},combos,matchups`
 
 export const SHARED_DECKS_KEY = ['shared-decks']
+/** Under the list's key, so that both are read again after a change. */
+export const SHARED_BOARDS_KEY = [...SHARED_DECKS_KEY, 'boards']
 export const sharedDeckKey = (id: string) => ['shared-deck', id]
 
 /** The deck is not there, or no longer. */
@@ -72,11 +74,16 @@ const toFields = (deck: DeckContent) => ({
 })
 
 /** All shared decks without their boards and matchups, the last edited first. */
-export async function fetchSharedDecks(): Promise<SharedDeck[]> {
+export const fetchSharedDecks = () => fetchDecks(LIST_COLUMNS)
+
+/** The same with their boards and matchups, for the list of combos. */
+export const fetchSharedBoards = () => fetchDecks(COLUMNS)
+
+async function fetchDecks(columns: string): Promise<SharedDeck[]> {
   const rows = await readAll<Row>((from, to) =>
     client()
       .from('shared_decks')
-      .select(LIST_COLUMNS)
+      .select(columns)
       .order('updated_at', { ascending: false })
       .order('id')
       .range(from, to)
