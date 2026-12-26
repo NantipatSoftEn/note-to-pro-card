@@ -18,7 +18,7 @@ const sidebarData: SidebarData = {
       items: [
         { title: 'คลังการ์ด', url: '/cards', icon: SquareLibrary },
         { title: 'โน้ตของฉัน', url: '/notes', icon: NotebookPen },
-        { title: 'เด็คของฉัน', url: '/decks', icon: Layers },
+        { title: 'เด็ค', url: '/decks', icon: Layers },
         { title: 'ฝึกปิดเกม', url: '/lethal', icon: Swords },
         { title: 'บทความ', url: '/articles', icon: BookOpenText },
         { title: 'วิดีโอ', url: '/videos', icon: SquarePlay },

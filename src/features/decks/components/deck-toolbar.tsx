@@ -24,6 +24,7 @@ import {
 import { CardFace } from '@/features/cards/components/card-face'
 import { type Card } from '@/features/cards/data/card'
 import { checkDeck, DECK_SIZE, deckSize } from '../data/rules'
+import { useSharedDecks } from '../use-shared-decks'
 import { DeckCheck } from './deck-check'
 import { DeckListDialog } from './deck-list-dialog'
 import { dangerPill, pill, raised } from './pill'
@@ -33,6 +34,9 @@ type DeckToolbarProps = {
   /** The deck with its unsaved changes. */
   deck: Deck
   dirty: boolean
+  /** Whether all members edit the deck. */
+  shared: boolean
+  isSaving: boolean
   byId: Map<string, Card>
   isLoading: boolean
   showStats: boolean
@@ -41,22 +45,35 @@ type DeckToolbarProps = {
   onClear: () => void
   onSave: () => void
   onSaveAsNew: () => void
-  onDelete: () => void
+  onShareWithEveryone?: () => void
+  /** Missing when the user may not delete the deck. */
+  onDelete?: () => void
 }
 
-/** Picks one of the user's decks, each with a small picture of its Leader. */
-function DeckSwitch({ deck, byId }: Pick<DeckToolbarProps, 'deck' | 'byId'>) {
-  const decks = useCollection((state) => state.decks)
+/** Picks a deck of the same list, each with a small picture of its Leader. */
+function DeckSwitch({
+  deck,
+  byId,
+  shared,
+}: Pick<DeckToolbarProps, 'deck' | 'byId' | 'shared'>) {
+  const own = useCollection((state) => state.decks)
+  const { data: everyones = [] } = useSharedDecks()
+  const list: Deck[] = shared ? everyones : own
+  // The list of shared decks loads apart from the open deck.
+  const decks = list.some(({ id }) => id === deck.id) ? list : [deck, ...list]
   const navigate = useNavigate()
   return (
     <Select
       value={deck.id}
       onValueChange={(deckId) =>
-        void navigate({ to: '/decks/$deckId', params: { deckId } })
+        void navigate({
+          to: shared ? '/decks/everyone/$deckId' : '/decks/$deckId',
+          params: { deckId },
+        })
       }
     >
       <SelectTrigger
-        aria-label='เด็คของฉัน'
+        aria-label={shared ? 'เด็คทุกคน' : 'เด็คส่วนตัว'}
         className='h-9 w-44 border-border bg-background'
       >
         <SelectValue />
@@ -111,6 +128,8 @@ function RulesChip({
 export function DeckToolbar({
   deck,
   dirty,
+  shared,
+  isSaving,
   byId,
   isLoading,
   showStats,
@@ -119,6 +138,7 @@ export function DeckToolbar({
   onClear,
   onSave,
   onSaveAsNew,
+  onShareWithEveryone,
   onDelete,
 }: DeckToolbarProps) {
   const size = deckSize(deck)
@@ -126,7 +146,7 @@ export function DeckToolbar({
   const small = 'gap-1 px-2.5 py-1 text-xs [&_svg]:size-3.5'
   return (
     <div className='flex flex-wrap items-center gap-2 border-b p-3 pb-4'>
-      <DeckSwitch deck={deck} byId={byId} />
+      <DeckSwitch deck={deck} byId={byId} shared={shared} />
       <input
         aria-label='ชื่อเด็ค'
         placeholder='เด็คไม่มีชื่อ'
@@ -160,7 +180,11 @@ export function DeckToolbar({
           <ArrowDownUp /> นำเข้า / ส่งออก
         </button>
       </DeckListDialog>
-      <ShareDeck deck={deck} byId={byId}>
+      <ShareDeck
+        deck={deck}
+        byId={byId}
+        onShareWithEveryone={onShareWithEveryone}
+      >
         <button
           type='button'
           disabled={empty}
@@ -183,22 +207,24 @@ export function DeckToolbar({
       <button
         type='button'
         className={raised(true)}
-        disabled={!dirty}
+        disabled={!dirty || isSaving}
         title={dirty ? undefined : 'ไม่มีการเปลี่ยนแปลงให้บันทึก'}
         onClick={onSave}
       >
         อัปเดตเด็ค
       </button>
       <button type='button' className={raised()} onClick={onSaveAsNew}>
-        บันทึกเป็นเด็คใหม่
+        {shared ? 'บันทึกเป็นเด็คส่วนตัว' : 'บันทึกเป็นเด็คใหม่'}
       </button>
-      <button
-        type='button'
-        className={cn(dangerPill, 'h-9 px-4 text-sm font-medium')}
-        onClick={onDelete}
-      >
-        ลบ
-      </button>
+      {onDelete && (
+        <button
+          type='button'
+          className={cn(dangerPill, 'h-9 px-4 text-sm font-medium')}
+          onClick={onDelete}
+        >
+          ลบ
+        </button>
+      )}
     </div>
   )
 }

@@ -5,7 +5,7 @@
 - **คลังการ์ด** ค้นหาและกรองการ์ด ดูสรุปเอฟเฟกต์ภาษาไทย
   ชี้เมาส์ที่การ์ดเพื่อดูการ์ดฉบับแปลไทย ใส่รูปถ่ายการ์ดของตัวเอง
 - **โน้ตของฉัน** รวมโน้ตทุกใบ สำรองและนำเข้าข้อมูลเป็นไฟล์
-- **เด็คของฉัน** จัดเด็ค 50 ใบ ตรวจสี จำนวน และรายการแบน ดูสถิติ และแชร์เป็นลิงก์
+- **เด็ค** แท็บเด็คทุกคนที่สมาชิกช่วยกันแก้ และแท็บเด็คส่วนตัว จัดเด็ค 50 ใบ ตรวจสี จำนวน และรายการแบน ดูสถิติ และแชร์เป็นลิงก์
   รูป หรือรายการข้อความ
 - **ฝึกปิดเกม** จัดสถานการณ์แล้วลองตีให้ชนะในเทิร์นเดียว ระบบเล่นฝั่งตั้งรับให้
 - **บทความ** ไกด์เด็คภาษาไทย แบ่งเป็นบท เจ้าของเว็บเขียน แก้ และนำเข้าจากไฟล์ Markdown ในเว็บได้
@@ -29,7 +29,11 @@ pnpm run dev
   [optcgapi.com](https://optcgapi.com).
 - Notes and decks are in `localStorage` and synced with Supabase. The newest edit
   of each item wins. The deck page changes a deck only when it is saved with the
-  button. Photos are in IndexedDB and stay on the device.
+  button. These are the private decks. Photos are in IndexedDB and stay on the device.
+- Decks that all members edit are in `cards.shared_decks`, not in `localStorage` or
+  the backup file. A save names the version it started from, so that nobody
+  overwrites another member's edit. Only the member who added a deck, or the owner,
+  can delete it.
 - Thai summaries come from the wording rules in
   `src/features/cards/data/effect-thai.ts`, with rare sentences in
   `effect-thai-phrases.ts`. Wording without a rule stays in English.

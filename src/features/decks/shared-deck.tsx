@@ -57,7 +57,7 @@ export function SharedDeck() {
               })
             }
           >
-            เก็บเข้าเด็คของฉัน
+            เก็บเข้าเด็คส่วนตัว
           </Button>
         </div>
         <CardDataStatus {...cardData} />
