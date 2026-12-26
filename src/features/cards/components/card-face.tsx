@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { type Card, colorHex, typeLabel } from '../data/card'
+import { smallPicture } from '../data/picture'
 import { thaiName, thaiTraits } from '../data/thai'
 import { useCardPhoto } from '../lib/photos'
 
@@ -25,8 +26,12 @@ export function CardFace({
   fullSize?: boolean
 }) {
   const photo = useCardPhoto(card.id)
-  const [brokenUrl, setBrokenUrl] = useState<string | null>(null)
-  const catalogUrl = (fullSize && card.imageFullUrl) || card.imageUrl
+  const [brokenUrls, setBrokenUrls] = useState<string[]>([])
+  const pictureUrl = (fullSize && card.imageFullUrl) || card.imageUrl
+  // A card added later may have no small picture yet, so the large one is next.
+  const catalogUrl = [smallPicture(pictureUrl), pictureUrl].find(
+    (url) => url && !brokenUrls.includes(url)
+  )
   const frame = cn(
     'aspect-[63/88] w-full overflow-hidden rounded-lg border bg-card',
     className
@@ -43,14 +48,14 @@ export function CardFace({
   }
 
   // Wait until it is known that there is no photo (null, not undefined).
-  if (photo === null && catalogUrl && catalogUrl !== brokenUrl) {
+  if (photo === null && catalogUrl) {
     return (
       <img
         src={catalogUrl}
         alt={`รูปการ์ด ${card.name}`}
         loading='lazy'
         className={cn(frame, 'object-cover')}
-        onError={() => setBrokenUrl(catalogUrl)}
+        onError={() => setBrokenUrls((urls) => [...urls, catalogUrl])}
       />
     )
   }
