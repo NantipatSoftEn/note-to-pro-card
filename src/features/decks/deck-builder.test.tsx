@@ -302,6 +302,70 @@ it('groups cards in a box that moves, changes colour and locks', async () => {
   ])
 })
 
+it('picks several cards and pastes them on another board', async () => {
+  const combo = {
+    ...newCombo('Hit'),
+    cards: [
+      { id: 'a', cardId: 'XX01-002', x: 0, y: 0, key: true },
+      { id: 'b', cardId: 'XX01-003', x: 300, y: 0, key: false },
+    ],
+    links: [{ id: 'l', from: 'a', to: 'b', text: 'จั่ว 1' }],
+  }
+  const { stored } = await open({
+    name: 'Navy',
+    leaderId: 'XX01-001',
+    cards: { 'XX01-002': 4, 'XX01-003': 4 },
+    combos: [combo],
+  })
+  await userEvent.click(button(/^คอมโบ/))
+  await userEvent.click(button('เลือกหลายชิ้น'))
+  const koby = page.getByRole('group', { name: 'Koby คีย์การ์ด' })
+  const garp = page.getByRole('group', { name: 'Garp การ์ดรอง' })
+  // Below the round buttons of the cards.
+  const position = { x: 40, y: 40 }
+  await userEvent.click(koby, { position })
+  await expect.element(button('คัดลอก 1')).toBeVisible()
+  await userEvent.click(garp, { position })
+  await expect.element(button('คัดลอก 2')).toBeVisible()
+  // A second tap takes one out again.
+  await userEvent.click(garp, { position })
+  await expect.element(button('คัดลอก 1')).toBeVisible()
+  await userEvent.click(garp, { position })
+
+  await userEvent.click(button('คัดลอก 2'))
+  await userEvent.click(button('คอมโบใหม่'))
+  await userEvent.click(button('วาง 2'))
+  await expect.element(garp).toBeVisible()
+  await userEvent.click(button('อัปเดตเด็ค'))
+  const [first, second] = stored()!.combos!
+  expect(first).toEqual(combo)
+  expect(second.cards.map(({ cardId, key }) => [cardId, key])).toEqual([
+    ['XX01-002', true],
+    ['XX01-003', false],
+  ])
+  expect(second.links).toMatchObject([
+    { from: second.cards[0].id, to: second.cards[1].id, text: 'จั่ว 1' },
+  ])
+
+  // The same with the keyboard. What was pasted is still selected.
+  await userEvent.keyboard('{Control>}cv{/Control}')
+  await expect.poll(() => garp.elements().length).toBe(2)
+
+  // A drag over an empty part marks what lies in the area.
+  await userEvent.click(button(/^Hit$/))
+  await userEvent.click(button('เลือกหลายชิ้น'))
+  const board = page.getByRole('application')
+  const { width, height } = board.element().getBoundingClientRect()
+  await userEvent.dragAndDrop(board, board, {
+    sourcePosition: { x: 5, y: 5 },
+    targetPosition: { x: width - 5, y: height - 150 },
+    steps: 5,
+  })
+  await expect.element(button('คัดลอก 2')).toBeVisible()
+  await userEvent.click(garp, { position })
+  await expect.element(button('คัดลอก 1')).toBeVisible()
+})
+
 it('keeps a plan and boards against decks of my own', async () => {
   const { createDeck, updateDeck, deleteDeck } = useCollection.getState()
   const kidId = createDeck({
