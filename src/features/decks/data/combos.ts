@@ -71,6 +71,8 @@ const KEY_SIZE = { width: 150, height: 210 }
 const SUPPORT_SIZE = { width: 120, height: 168 }
 /** Room between cards that are placed without a drag, for the arrows. */
 const GAP = 70
+/** How far a copy lies from the first one, both ways. */
+const PASTE_STEP = 40
 
 export const cardSize = (isKey: boolean) => (isKey ? KEY_SIZE : SUPPORT_SIZE)
 
@@ -258,6 +260,119 @@ export function removeItems(combo: Combo, ids: string[]): Combo {
     ...(combo.frames && {
       frames: combo.frames.filter(({ id }) => !gone.has(id)),
     }),
+  }
+}
+
+/** Copied items of a board, with the places they had on it. */
+export type BoardClip = Required<
+  Pick<Combo, 'cards' | 'notes' | 'links' | 'frames'>
+>
+
+export const clipSize = ({ cards, notes, frames }: BoardClip) =>
+  cards.length + notes.length + frames.length
+
+/** The items with these ids, what is in their boxes, and arrows between them. */
+export function copyItems(combo: Combo, ids: Iterable<string>): BoardClip {
+  const taken = new Set(ids)
+  const frames = combo.frames ?? []
+  for (const frame of frames.filter(({ id }) => taken.has(id)))
+    for (const id of insideFrame(combo, frame)) taken.add(id)
+  const isTaken = ({ id }: { id: string }) => taken.has(id)
+  return {
+    cards: combo.cards.filter(isTaken),
+    notes: combo.notes.filter(isTaken),
+    links: combo.links.filter(
+      ({ from, to }) => taken.has(from) && taken.has(to)
+    ),
+    frames: frames.filter(isTaken),
+  }
+}
+
+/**
+ * Adds copies of the items beside the first ones, or in the middle of the
+ * visible area when that place is out of sight. Returns the new ids too.
+ */
+export function pasteItems(
+  combo: Combo,
+  clip: BoardClip,
+  view: Box
+): { combo: Combo; ids: string[]; box: Box } {
+  const boxes = [
+    ...clip.cards.map(cardBox),
+    ...clip.notes.map(noteBox),
+    ...clip.frames,
+  ]
+  const x = Math.min(...boxes.map((box) => box.x))
+  const y = Math.min(...boxes.map((box) => box.y))
+  const width = Math.max(...boxes.map((box) => box.x + box.width)) - x
+  const height = Math.max(...boxes.map((box) => box.y + box.height)) - y
+  const inSight =
+    x >= view.x &&
+    y >= view.y &&
+    x < view.x + view.width &&
+    y < view.y + view.height
+  const start = inSight
+    ? { x: 0, y: 0 }
+    : {
+        x: Math.round(view.x + (view.width - width) / 2 - x),
+        y: Math.round(view.y + (view.height - height) / 2 - y),
+      }
+
+  const newIds = new Map(
+    [...clip.cards, ...clip.notes, ...clip.frames].map(({ id }) => [
+      id,
+      crypto.randomUUID() as string,
+    ])
+  )
+  const newId = (id: string) => newIds.get(id) ?? id
+  const ids = [...newIds.values()]
+  const taken = new Set(
+    [...combo.cards, ...combo.notes, ...(combo.frames ?? [])].map(
+      (item) => `${item.x},${item.y}`
+    )
+  )
+  for (let step = 0; ; step += PASTE_STEP) {
+    const by = { x: start.x + step, y: start.y + step }
+    const put = <T extends Point & { id: string }>(item: T): T => ({
+      ...item,
+      id: newId(item.id),
+      x: item.x + by.x,
+      y: item.y + by.y,
+    })
+    const cards = clip.cards.map(put)
+    const notes = clip.notes.map(put)
+    // A copy is there to be moved.
+    const frames = clip.frames.map((frame) => ({
+      ...put(frame),
+      locked: false,
+    }))
+    if ([...cards, ...notes, ...frames].some((i) => taken.has(`${i.x},${i.y}`)))
+      continue
+    const next: Combo = {
+      ...combo,
+      cards: [...combo.cards, ...cards],
+      notes: [...combo.notes, ...notes],
+      links: [
+        ...combo.links,
+        ...clip.links.map((link) => ({
+          ...link,
+          id: crypto.randomUUID(),
+          from: newId(link.from),
+          to: newId(link.to),
+        })),
+      ],
+      ...((combo.frames || frames.length > 0) && {
+        frames: [...(combo.frames ?? []), ...frames],
+      }),
+    }
+    const locked = lockedIds(next)
+    // In a locked box, the copies could not be moved.
+    if (ids.some((id) => locked.has(id))) continue
+    return {
+      combo: next,
+      ids,
+      box: { x: x + by.x, y: y + by.y, width, height },
+    }
   }
 }
 

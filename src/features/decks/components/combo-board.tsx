@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Background,
   type Connection,
@@ -14,9 +14,11 @@ import {
   ReactFlow,
   useInternalNode,
   useReactFlow,
+  useReactFlowStoreApi,
 } from '@xyflow/react'
 import '@xyflow/react/base.css'
 import { ArrowRight, GripHorizontal, Info, Star, Trash2, X } from 'lucide-react'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { CardFace } from '@/features/cards/components/card-face'
 import {
@@ -27,6 +29,8 @@ import {
   type Box,
   cardSize,
   carriedBy,
+  clipSize,
+  copyItems,
   type Combo,
   type ComboCard,
   type ComboFrame,
@@ -36,9 +40,11 @@ import {
   lockedIds,
   moveItems,
   NOTE_WIDTH,
+  pasteItems,
   removeItems,
   updateItem,
 } from '../data/combos'
+import { useBoardClip } from './board-clip'
 import {
   type BoardActions,
   BoardContext,
@@ -49,6 +55,7 @@ import {
 } from './board-context'
 import { ColorPicker } from './color-picker'
 import { CARD_DRAG, FOE_DRAG } from './combo-tray'
+import { CopyBar } from './copy-bar'
 import { DrawFrame } from './draw-frame'
 import { type FrameNode, FrameOnBoard } from './frame-on-board'
 
@@ -339,7 +346,8 @@ export function ComboBoard({
   children?: ReactNode
 } & Omit<BoardActions, 'select' | 'locked'>) {
   const { byId, inDeck, onChange, onOpen, readOnly } = actions
-  const { screenToFlowPosition } = useReactFlow()
+  const { screenToFlowPosition, fitView, getViewport } = useReactFlow()
+  const { optionsStore, viewportStore } = useReactFlowStoreApi()
   // An empty board would wait for its first card and then move it away from
   // where it was dropped.
   const [fitAtStart] = useState(
@@ -350,6 +358,9 @@ export function ComboBoard({
     Record<string, { width: number; height: number }>
   >({})
 
+  const wrapper = useRef<HTMLDivElement>(null)
+  /** Whether a drag marks an area, and taps add to what is selected. */
+  const [picking, setPicking] = useState(false)
   const locked = useMemo(() => lockedIds(combo), [combo])
   /** What the boxes that are being dragged take along, set as a drag starts. */
   const carried = useRef<string[] | undefined>(undefined)
@@ -465,6 +476,75 @@ export function ComboBoard({
     setSelected(new Set([id]))
     onDrawn?.()
   }
+  const { clip, setClip } = useBoardClip()
+  const picked = nodes.filter((node) => node.selected).map(({ id }) => id)
+  const copy = () => {
+    if (picked.length === 0) return
+    const copied = copyItems(combo, picked)
+    setClip(copied)
+    toast.success(`คัดลอก ${clipSize(copied)} ชิ้นแล้ว`)
+  }
+  const paste = () => {
+    if (!clip) return
+    const { x, y, zoom } = getViewport()
+    const { width, height } = viewportStore.getState()
+    const view = {
+      x: -x / zoom,
+      y: -y / zoom,
+      width: width / zoom,
+      height: height / zoom,
+    }
+    const pasted = pasteItems(combo, clip, view)
+    onChange(() => pasted.combo)
+    setSelected(new Set(pasted.ids))
+    const { box } = pasted
+    if (
+      box.x < view.x ||
+      box.y < view.y ||
+      box.x + box.width > view.x + view.width ||
+      box.y + box.height > view.y + view.height
+    )
+      setTimeout(() => void fitView({ maxZoom: 1, duration: 200 }), 100)
+  }
+
+  // While several items are picked, a tap adds one instead of replacing them.
+  useEffect(() => {
+    optionsStore.setState({ multiSelectionActive: picking })
+  }, [optionsStore, picking])
+
+  const onKey = useRef<(event: KeyboardEvent) => void>(undefined)
+  useEffect(() => {
+    onKey.current = (event) => {
+      const target = event.target as HTMLElement
+      if (
+        readOnly ||
+        event.defaultPrevented ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.shiftKey ||
+        event.altKey ||
+        target.closest('input, textarea, select, [contenteditable]') ||
+        // Keys pressed in a dialog over the board are not for the board.
+        !(target === document.body || wrapper.current?.contains(target))
+      )
+        return
+      // By place on the keyboard, because a Thai layout has other letters.
+      if (event.code === 'KeyC' && picked.length > 0) {
+        // Leaves the copying of marked text to the browser.
+        if (window.getSelection()?.toString()) return
+        event.preventDefault()
+        copy()
+      } else if (event.code === 'KeyV' && clip) {
+        event.preventDefault()
+        paste()
+      }
+    }
+  })
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => onKey.current?.(event)
+    document.addEventListener('keydown', listener)
+    return () => document.removeEventListener('keydown', listener)
+  }, [])
+
   const startDrag = (dragged: { id: string }[]) => {
     carried.current = carriedBy(
       combo,
@@ -478,8 +558,10 @@ export function ComboBoard({
   return (
     <BoardContext value={board}>
       <ReactFlow<BoardNode, LinkEdge>
+        ref={wrapper}
         aria-label={`บอร์ด ${combo.name}`}
-        className='[--xy-background-color:transparent] [--xy-edge-stroke-selected:var(--foreground)] [--xy-edge-stroke:var(--foreground)]'
+        // The area that was marked must not cover the cards in it.
+        className='[--xy-background-color:transparent] [--xy-edge-stroke-selected:var(--foreground)] [--xy-edge-stroke:var(--foreground)] [&_.react-flow\_\_nodesselection-rect]:pointer-events-none!'
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
@@ -488,6 +570,11 @@ export function ComboBoard({
         fitViewOptions={{ maxZoom: 1, padding: '8%' }}
         minZoom={0.2}
         nodesDraggable={!readOnly}
+        selectionOnDrag={picking}
+        // Without this, a finger moves the board instead of marking an area.
+        panOnDrag={!picking}
+        // Releasing the key would end the picking of several items.
+        multiSelectionKeyCode={picking ? null : ['Meta', 'Control']}
         nodesConnectable={!readOnly}
         elementsSelectable={!readOnly}
         nodesFocusable={!readOnly}
@@ -579,6 +666,19 @@ export function ComboBoard({
           className='overflow-hidden rounded-lg border bg-card shadow'
         />
         {children}
+        {!readOnly && !drawing && (
+          <CopyBar
+            picking={picking}
+            picked={picked.length}
+            copied={clip ? clipSize(clip) : 0}
+            onPicking={() => {
+              setPicking(!picking)
+              if (picking) setSelected(new Set())
+            }}
+            onCopy={copy}
+            onPaste={paste}
+          />
+        )}
         {drawing && <DrawFrame onDraw={draw} onCancel={() => onDrawn?.()} />}
       </ReactFlow>
     </BoardContext>

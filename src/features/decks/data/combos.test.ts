@@ -3,12 +3,14 @@ import {
   addCard,
   addFrame,
   addLink,
+  copyItems,
   type Combo,
   freeSpot,
   linkEnds,
   lockedIds,
   moveItems,
   newCombo,
+  pasteItems,
   removeItems,
   updateItem,
 } from './combos'
@@ -93,5 +95,54 @@ describe('group boxes', () => {
     const left = removeItems(framed, ['f'])
     expect(left.frames).toEqual([])
     expect(left.cards).toHaveLength(2)
+  })
+})
+
+describe('copy and paste', () => {
+  const view = { x: -100, y: -100, width: 800, height: 600 }
+  const full: Combo = {
+    ...combo,
+    notes: [{ id: 'n', text: 't', x: 0, y: 300 }],
+  }
+
+  it('takes the content of a box, and arrows only with both cards', () => {
+    const framed = addFrame(full, 'f', {
+      x: -9,
+      y: -9,
+      width: 220,
+      height: 220,
+    })
+    const clip = copyItems(framed, ['f'])
+    expect(clip.cards.map(({ id }) => id)).toEqual(['a'])
+    expect(clip.links).toEqual([])
+    expect(copyItems(full, ['a', 'b']).links).toHaveLength(1)
+  })
+
+  it('pastes new items beside the first ones, each time further away', () => {
+    const clip = copyItems(full, ['a', 'b'])
+    const once = pasteItems(full, clip, view)
+    const [, , a, b] = once.combo.cards
+    expect([a.x, a.y, b.x]).toEqual([40, 40, 340])
+    expect(once.combo.links[1]).toMatchObject({ from: a.id, to: b.id })
+    expect(once.combo.links[1].id).not.toBe('l')
+    expect(once.ids).toEqual([a.id, b.id])
+    const twice = pasteItems(once.combo, clip, view)
+    expect(twice.combo.cards[4].x).toBe(80)
+  })
+
+  it('pastes in sight, and never into a locked box', () => {
+    const clip = copyItems(full, ['a'])
+    const away = { x: 5000, y: 5000, width: 800, height: 600 }
+    expect(pasteItems(newCombo('b'), clip, away).box).toMatchObject({
+      x: 5340,
+      y: 5216,
+    })
+    const locked = updateItem(
+      addFrame(full, 'f', { x: -9, y: -9, width: 250, height: 250 }),
+      'f',
+      { locked: true }
+    )
+    const pasted = pasteItems(locked, copyItems(locked, ['f']), view)
+    expect(lockedIds(pasted.combo)).toEqual(new Set(['f', 'a']))
   })
 })
