@@ -1,5 +1,6 @@
 import { type Card } from '@/features/cards/data/card'
 import {
+  boardColor,
   type Box,
   cardSize,
   type Combo,
@@ -21,6 +22,7 @@ const HEADER = 70
 const LINE = 20
 const KEY = '#f59e0b'
 const FOE = '#dc2626'
+const PAPER_INK = '#1c1917'
 /** Phones refuse to make very large pictures. */
 const MAX_SIDE = 4096
 
@@ -99,7 +101,11 @@ export async function drawComboImage(
       const height = lines.length * LINE + 24
       return { ...note, lines, width: NOTE_WIDTH, height }
     })
-  const boxes: Box[] = [...cards, ...notes]
+  // The large ones first, so that boxes inside them stay visible.
+  const frames = [...(combo.frames ?? [])].sort(
+    (a, b) => b.width * b.height - a.width * a.height
+  )
+  const boxes: Box[] = [...cards, ...notes, ...frames]
   const left = Math.min(...boxes.map((box) => box.x))
   const top = Math.min(...boxes.map((box) => box.y))
   const right = Math.max(...boxes.map((box) => box.x + box.width))
@@ -120,6 +126,29 @@ export async function drawComboImage(
   context.font = font(16)
   context.fillText(deckName, MARGIN, MARGIN + 48, width - MARGIN * 2)
   context.translate(MARGIN - left, MARGIN + HEADER - top)
+
+  for (const frame of frames) {
+    const { paper, line } = boardColor(frame.color)
+    context.beginPath()
+    context.roundRect(frame.x, frame.y, frame.width, frame.height, 12)
+    context.fillStyle = `${line}1f`
+    context.fill()
+    context.strokeStyle = line
+    context.lineWidth = 2
+    context.stroke()
+    context.lineWidth = 1
+    const name = frame.name.trim()
+    if (!name) continue
+    context.font = font(15, 700)
+    const room = frame.width - 32
+    const width = Math.min(context.measureText(name).width, room) + 16
+    context.fillStyle = paper
+    context.beginPath()
+    context.roundRect(frame.x + 8, frame.y + 8, width, 26, 6)
+    context.fill()
+    context.fillStyle = PAPER_INK
+    context.fillText(name, frame.x + 16, frame.y + 26, room)
+  }
 
   for (const card of cards) {
     await drawCard(
@@ -156,11 +185,11 @@ export async function drawComboImage(
   })
 
   for (const note of notes) {
-    context.fillStyle = '#fef3c7'
+    context.fillStyle = boardColor(note.color).paper
     context.beginPath()
     context.roundRect(note.x, note.y, note.width, note.height, 8)
     context.fill()
-    context.fillStyle = '#1c1917'
+    context.fillStyle = PAPER_INK
     context.font = font(14)
     note.lines.forEach((line, i) =>
       context.fillText(line, note.x + 12, note.y + 26 + i * LINE)

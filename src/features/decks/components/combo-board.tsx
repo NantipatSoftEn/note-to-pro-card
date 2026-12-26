@@ -1,10 +1,4 @@
-import {
-  createContext,
-  type ReactNode,
-  useContext,
-  useMemo,
-  useState,
-} from 'react'
+import { type ReactNode, useMemo, useRef, useState } from 'react'
 import {
   Background,
   type Connection,
@@ -25,49 +19,46 @@ import '@xyflow/react/base.css'
 import { ArrowRight, GripHorizontal, Info, Star, Trash2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { CardFace } from '@/features/cards/components/card-face'
-import { type Card } from '@/features/cards/data/card'
 import {
   addCard,
+  addFrame,
   addLink,
+  boardColor,
+  type Box,
   cardSize,
+  carriedBy,
   type Combo,
   type ComboCard,
+  type ComboFrame,
   type ComboLink,
   type ComboNote,
   linkEnds,
+  lockedIds,
+  moveItems,
   NOTE_WIDTH,
   removeItems,
   updateItem,
 } from '../data/combos'
+import {
+  type BoardActions,
+  BoardContext,
+  onHover,
+  paperButton,
+  round,
+  useBoard,
+} from './board-context'
+import { ColorPicker } from './color-picker'
 import { CARD_DRAG, FOE_DRAG } from './combo-tray'
+import { DrawFrame } from './draw-frame'
+import { type FrameNode, FrameOnBoard } from './frame-on-board'
 
 type CardNode = Node<{ item: ComboCard }, 'card'>
 type NoteNode = Node<{ item: ComboNote }, 'note'>
-type BoardNode = CardNode | NoteNode
+type BoardNode = CardNode | NoteNode | FrameNode
 type LinkEdge = Edge<{ item: ComboLink }, 'link'>
 
-type BoardActions = {
-  byId: Map<string, Card>
-  inDeck: (cardId: string, foe?: boolean) => boolean
-  onChange: (change: (combo: Combo) => Combo) => void
-  onOpen: (card: Card) => void
-  select: (id: string) => void
-}
-const BoardContext = createContext<BoardActions | null>(null)
-const useBoard = () => useContext(BoardContext)!
-
-const round =
-  'nodrag nopan absolute z-10 grid size-7 place-items-center rounded-full bg-black/70 text-white ring-1 ring-white/40 outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4'
-/** Shown under the mouse, on focus or when selected with a tap. */
-const onHover = (selected: boolean) =>
-  cn(
-    'transition-opacity',
-    !selected &&
-      'pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100'
-  )
-
 function CardOnBoard({ data: { item }, selected }: NodeProps<CardNode>) {
-  const { byId, inDeck, onChange, onOpen } = useBoard()
+  const { byId, inDeck, onChange, onOpen, readOnly, locked } = useBoard()
   const card = byId.get(item.cardId)
   const name = card?.name ?? item.cardId
   const missing = !inDeck(item.cardId, item.foe)
@@ -114,7 +105,7 @@ function CardOnBoard({ data: { item }, selected }: NodeProps<CardNode>) {
       >
         {role}
       </span>
-      {!item.foe && (
+      {!item.foe && !readOnly && (
         <button
           type='button'
           aria-pressed={item.key}
@@ -132,19 +123,26 @@ function CardOnBoard({ data: { item }, selected }: NodeProps<CardNode>) {
           <Star className={cn(item.key && 'fill-current')} />
         </button>
       )}
-      <button
-        type='button'
-        aria-label={`เอา ${name} ออกจากบอร์ด`}
-        className={cn(round, '-end-2 -top-2', onHover(selected))}
-        onClick={() => onChange((combo) => removeItems(combo, [item.id]))}
-      >
-        <X />
-      </button>
+      {!readOnly && !locked.has(item.id) && (
+        <button
+          type='button'
+          aria-label={`เอา ${name} ออกจากบอร์ด`}
+          className={cn(round, '-end-2 -top-2', onHover(selected))}
+          onClick={() => onChange((combo) => removeItems(combo, [item.id]))}
+        >
+          <X />
+        </button>
+      )}
       {card && (
         <button
           type='button'
           aria-label={`ดูรายละเอียด ${name}`}
-          className={cn(round, 'start-1 bottom-4', onHover(selected))}
+          className={cn(
+            round,
+            'start-1 bottom-4',
+            // There is nothing to select on a board that is only shown.
+            !readOnly && onHover(selected)
+          )}
           onClick={() => onOpen(card)}
         >
           <Info />
@@ -163,7 +161,11 @@ function CardOnBoard({ data: { item }, selected }: NodeProps<CardNode>) {
         isConnectableEnd={false}
         title='ลากไปหาการ์ดอีกใบเพื่อโยงเส้น'
         aria-label={`โยงเส้นจาก ${name}`}
-        className='z-30 grid size-8 place-items-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow [&.clickconnecting]:ring-4 [&.clickconnecting]:ring-ring'
+        className={cn(
+          'z-30 grid size-8 place-items-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow [&.clickconnecting]:ring-4 [&.clickconnecting]:ring-ring',
+          // Hidden, not left out, because arrows need it.
+          readOnly && 'invisible'
+        )}
       >
         <ArrowRight className='pointer-events-none size-4' />
       </Handle>
@@ -172,26 +174,42 @@ function CardOnBoard({ data: { item }, selected }: NodeProps<CardNode>) {
 }
 
 function NoteOnBoard({ data: { item }, selected }: NodeProps<NoteNode>) {
-  const { onChange } = useBoard()
+  const { onChange, readOnly, locked } = useBoard()
   return (
     <div
-      style={{ width: NOTE_WIDTH }}
+      style={{
+        width: NOTE_WIDTH,
+        backgroundColor: boardColor(item.color).paper,
+      }}
       className={cn(
-        'rounded-lg bg-amber-100 text-stone-900 shadow-md',
+        'rounded-lg text-stone-900 shadow-md',
         selected && 'outline-2 outline-offset-2 outline-primary'
       )}
     >
-      <div className='flex h-7 items-center justify-between ps-2'>
-        <GripHorizontal className='size-4 opacity-50' />
-        <button
-          type='button'
-          aria-label='ลบโน้ต'
-          className='nodrag nopan grid size-7 place-items-center rounded-lg outline-none hover:bg-black/10 focus-visible:ring-2 focus-visible:ring-ring'
-          onClick={() => onChange((combo) => removeItems(combo, [item.id]))}
-        >
-          <X className='size-3.5' />
-        </button>
-      </div>
+      {readOnly ? (
+        <div className='h-3' />
+      ) : (
+        <div className='flex h-7 items-center ps-2'>
+          <GripHorizontal className='me-auto size-4 opacity-50' />
+          <ColorPicker
+            label='เปลี่ยนสีโน้ต'
+            value={item.color ?? 'yellow'}
+            onChange={(color) =>
+              onChange((combo) => updateItem(combo, item.id, { color }))
+            }
+          />
+          {!locked.has(item.id) && (
+            <button
+              type='button'
+              aria-label='ลบโน้ต'
+              className={paperButton}
+              onClick={() => onChange((combo) => removeItems(combo, [item.id]))}
+            >
+              <X />
+            </button>
+          )}
+        </div>
+      )}
       {/* The hidden copy of the text makes the box as high as it needs. */}
       <div className='grid px-3 pb-3 text-sm leading-5 wrap-anywhere whitespace-pre-wrap *:col-start-1 *:row-start-1'>
         <span aria-hidden className='invisible min-h-10'>
@@ -199,7 +217,8 @@ function NoteOnBoard({ data: { item }, selected }: NodeProps<NoteNode>) {
         </span>
         <textarea
           aria-label='โน้ตบนบอร์ด'
-          placeholder='พิมพ์โน้ต…'
+          placeholder={readOnly ? '' : 'พิมพ์โน้ต…'}
+          readOnly={readOnly}
           rows={1}
           className='nodrag nopan nowheel size-full resize-none overflow-hidden bg-transparent outline-none placeholder:text-stone-500'
           value={item.text}
@@ -298,37 +317,74 @@ function LinkOnBoard({
   )
 }
 
-const nodeTypes = { card: CardOnBoard, note: NoteOnBoard }
+const nodeTypes = { card: CardOnBoard, note: NoteOnBoard, frame: FrameOnBoard }
 const edgeTypes = { link: LinkOnBoard }
+
+/** React Flow raises a selected node by this much. */
+const SELECTED_RISE = 1000
 
 /** A free canvas for one combo. Needs a ReactFlowProvider around it. */
 export function ComboBoard({
   combo,
+  drawing = false,
+  onDrawn,
   children,
   ...actions
 }: {
   combo: Combo
+  /** Whether the next drag draws a group box. */
+  drawing?: boolean
+  onDrawn?: () => void
   /** Shown over the board. */
   children?: ReactNode
-} & Omit<BoardActions, 'select'>) {
-  const { byId, inDeck, onChange, onOpen } = actions
+} & Omit<BoardActions, 'select' | 'locked'>) {
+  const { byId, inDeck, onChange, onOpen, readOnly } = actions
   const { screenToFlowPosition } = useReactFlow()
   // An empty board would wait for its first card and then move it away from
   // where it was dropped.
-  const [fitAtStart] = useState(combo.cards.length + combo.notes.length > 0)
+  const [fitAtStart] = useState(
+    combo.cards.length + combo.notes.length + (combo.frames?.length ?? 0) > 0
+  )
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [sizes, setSizes] = useState<
     Record<string, { width: number; height: number }>
   >({})
 
+  const locked = useMemo(() => lockedIds(combo), [combo])
+  /** What the boxes that are being dragged take along, set as a drag starts. */
+  const carried = useRef<string[] | undefined>(undefined)
+
   const nodes = useMemo(() => {
-    const common = ({ id, x, y }: ComboCard | ComboNote) => ({
+    const frames = [...(combo.frames ?? [])].sort(
+      (a, b) => b.width * b.height - a.width * a.height
+    )
+    /** Behind the cards, the small ones in front, also when selected. */
+    const depth = new Map(
+      frames.map(({ id }, i) => [
+        id,
+        i - frames.length - (selected.has(id) ? SELECTED_RISE : 0),
+      ])
+    )
+    const common = ({ id, x, y }: ComboCard | ComboNote | ComboFrame) => ({
       id,
       position: { x, y },
       measured: sizes[id],
       selected: selected.has(id),
+      draggable: !readOnly && !locked.has(id),
+      deletable: !locked.has(id),
     })
     return [
+      ...(combo.frames ?? []).map((item): BoardNode => {
+        const size = { width: item.width, height: item.height }
+        return {
+          ...common(item),
+          ...size,
+          measured: size,
+          zIndex: depth.get(item.id),
+          type: 'frame',
+          data: { item },
+        }
+      }),
       ...combo.cards.map(
         (item): BoardNode => ({ ...common(item), type: 'card', data: { item } })
       ),
@@ -336,7 +392,15 @@ export function ComboBoard({
         (item): BoardNode => ({ ...common(item), type: 'note', data: { item } })
       ),
     ]
-  }, [combo.cards, combo.notes, sizes, selected])
+  }, [
+    combo.cards,
+    combo.notes,
+    combo.frames,
+    sizes,
+    selected,
+    locked,
+    readOnly,
+  ])
   const edges = useMemo(
     () =>
       combo.links.map(
@@ -388,10 +452,28 @@ export function ComboBoard({
       inDeck,
       onChange,
       onOpen,
+      readOnly,
+      locked,
       select: (id: string) => setSelected(new Set(id ? [id] : [])),
     }),
-    [byId, inDeck, onChange, onOpen]
+    [byId, inDeck, onChange, onOpen, readOnly, locked]
   )
+
+  const draw = (box: Box) => {
+    const id = crypto.randomUUID()
+    onChange((current) => addFrame(current, id, box))
+    setSelected(new Set([id]))
+    onDrawn?.()
+  }
+  const startDrag = (dragged: { id: string }[]) => {
+    carried.current = carriedBy(
+      combo,
+      dragged.map(({ id }) => id)
+    )
+  }
+  const stopDrag = () => {
+    carried.current = undefined
+  }
 
   return (
     <BoardContext value={board}>
@@ -405,20 +487,44 @@ export function ComboBoard({
         fitView={fitAtStart}
         fitViewOptions={{ maxZoom: 1, padding: '8%' }}
         minZoom={0.2}
-        deleteKeyCode={['Backspace', 'Delete']}
+        nodesDraggable={!readOnly}
+        nodesConnectable={!readOnly}
+        elementsSelectable={!readOnly}
+        nodesFocusable={!readOnly}
+        edgesFocusable={!readOnly}
+        deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
         connectionRadius={10}
         zoomOnDoubleClick={false}
+        onNodeDragStart={(_, node, dragged) =>
+          startDrag(dragged.length > 0 ? dragged : [node])
+        }
+        onSelectionDragStart={(_, dragged) => startDrag(dragged)}
+        onNodeDragStop={stopDrag}
+        onSelectionDragStop={stopDrag}
         onNodesChange={(changes) => {
+          // A box also moves when it is resized by its upper or left side, and
+          // then it leaves what is inside in place.
+          const resized = changes
+            .getByType('dimensions')
+            .flatMap(({ id, dimensions, resizing }) =>
+              resizing && dimensions ? [{ id, ...dimensions }] : []
+            )
+          if (resized.length > 0) {
+            const places = changes.getByType('position')
+            onChange((current) =>
+              resized.reduce((next, { id, width, height }) => {
+                const position = places.find((move) => move.id === id)?.position
+                return updateItem(next, id, { width, height, ...position })
+              }, current)
+            )
+            return
+          }
           const moves = changes
             .getByType('position')
             .flatMap(({ id, position }) => (position ? [{ id, position }] : []))
+          const along = carried.current
           if (moves.length > 0)
-            onChange((current) =>
-              moves.reduce(
-                (next, { id, position }) => updateItem(next, id, position),
-                current
-              )
-            )
+            onChange((current) => moveItems(current, moves, along))
           const measured = changes
             .getByType('dimensions')
             .flatMap(({ id, dimensions }) =>
@@ -438,6 +544,7 @@ export function ComboBoard({
         }}
         onConnect={connect}
         onDragOver={(event) => {
+          if (readOnly) return
           const { types } = event.dataTransfer
           if (!types.includes(CARD_DRAG) && !types.includes(FOE_DRAG)) return
           event.preventDefault()
@@ -472,6 +579,7 @@ export function ComboBoard({
           className='overflow-hidden rounded-lg border bg-card shadow'
         />
         {children}
+        {drawing && <DrawFrame onDraw={draw} onCancel={() => onDrawn?.()} />}
       </ReactFlow>
     </BoardContext>
   )

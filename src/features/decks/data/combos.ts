@@ -9,7 +9,22 @@ export type ComboCard = {
   /** The opponent's card, on the board of a matchup. */
   foe?: boolean
 }
-export type ComboNote = { id: string; text: string; x: number; y: number }
+export type ComboNote = {
+  id: string
+  text: string
+  x: number
+  y: number
+  /** Missing in notes from before they had colours, which are yellow. */
+  color?: BoardColor
+}
+/** A box that groups what lies inside it. */
+export type ComboFrame = {
+  id: string
+  name: string
+  color: BoardColor
+  /** Whether the box and what lies inside it are held in place. */
+  locked: boolean
+} & Box
 /** An arrow from one card on the board to another, by their ids. */
 export type ComboLink = { id: string; from: string; to: string; text: string }
 
@@ -20,12 +35,38 @@ export type Combo = {
   cards: ComboCard[]
   notes: ComboNote[]
   links: ComboLink[]
+  /** Missing in combos from before there were group boxes. */
+  frames?: ComboFrame[]
 }
 
 export type Box = { x: number; y: number; width: number; height: number }
 type Point = { x: number; y: number }
 
+/** The colours of boxes and notes. All papers are light, for dark text. */
+export const BOARD_COLORS = {
+  yellow: { label: 'เหลือง', paper: '#fef3c7', line: '#d97706' },
+  orange: { label: 'ส้ม', paper: '#ffedd5', line: '#ea580c' },
+  red: { label: 'แดง', paper: '#fee2e2', line: '#dc2626' },
+  pink: { label: 'ชมพู', paper: '#fce7f3', line: '#db2777' },
+  purple: { label: 'ม่วง', paper: '#ede9fe', line: '#7c3aed' },
+  blue: { label: 'น้ำเงิน', paper: '#dbeafe', line: '#2563eb' },
+  green: { label: 'เขียว', paper: '#dcfce7', line: '#16a34a' },
+  gray: { label: 'เทา', paper: '#e7e5e4', line: '#78716c' },
+} as const
+export type BoardColor = keyof typeof BOARD_COLORS
+export const BOARD_COLOR_IDS = Object.keys(BOARD_COLORS) as [
+  BoardColor,
+  ...BoardColor[],
+]
+
+/** Colours by name, also one that a newer version of the site has saved. */
+export const boardColor = (color: BoardColor = 'yellow') =>
+  BOARD_COLORS[color] ?? BOARD_COLORS.yellow
+
 export const NOTE_WIDTH = 190
+/** A guess, because a note is as high as its text. */
+const NOTE_HEIGHT = 80
+export const FRAME_MIN = { width: 220, height: 120 }
 const KEY_SIZE = { width: 150, height: 210 }
 const SUPPORT_SIZE = { width: 120, height: 168 }
 /** Room between cards that are placed without a drag, for the arrows. */
@@ -69,6 +110,100 @@ export const addNote = (combo: Combo, at: Point): Combo => ({
   ],
 })
 
+export const addFrame = (combo: Combo, id: string, box: Box): Combo => ({
+  ...combo,
+  frames: [
+    ...(combo.frames ?? []),
+    { id, name: '', color: 'blue', locked: false, ...box },
+  ],
+})
+
+export const cardBox = ({ x, y, key }: ComboCard): Box => ({
+  x,
+  y,
+  ...cardSize(key),
+})
+export const noteBox = ({ x, y }: ComboNote): Box => ({
+  x,
+  y,
+  width: NOTE_WIDTH,
+  height: NOTE_HEIGHT,
+})
+
+/** The ids of cards and notes with their middle in a box, and of boxes in it. */
+export function insideFrame(combo: Combo, frame: ComboFrame): string[] {
+  const holds = ({ x, y }: Point) =>
+    x >= frame.x &&
+    y >= frame.y &&
+    x <= frame.x + frame.width &&
+    y <= frame.y + frame.height
+  return [
+    ...combo.cards.filter((card) => holds(middle(cardBox(card)))),
+    ...combo.notes.filter((note) => holds(middle(noteBox(note)))),
+    ...(combo.frames ?? []).filter(
+      (item) =>
+        item.id !== frame.id &&
+        // Of two boxes in the same place, neither is inside the other.
+        item.width * item.height < frame.width * frame.height &&
+        holds(item) &&
+        holds({ x: item.x + item.width, y: item.y + item.height })
+    ),
+  ].map(({ id }) => id)
+}
+
+/** The ids of locked boxes and of everything inside them. */
+export const lockedIds = (combo: Combo): Set<string> =>
+  new Set(
+    (combo.frames ?? [])
+      .filter(({ locked }) => locked)
+      .flatMap((frame) => [frame.id, ...insideFrame(combo, frame)])
+  )
+
+/** What the given boxes take along when they move: all inside, unless locked. */
+export function carriedBy(combo: Combo, ids: string[]): string[] {
+  const locked = lockedIds(combo)
+  const inside = (combo.frames ?? [])
+    .filter(({ id }) => ids.includes(id))
+    .flatMap((frame) => insideFrame(combo, frame))
+  return [...new Set(inside)].filter(
+    (id) => !ids.includes(id) && !locked.has(id)
+  )
+}
+
+/**
+ * Puts items at new places. The carried ones, which are those inside a moved
+ * box, go the same way as that box.
+ */
+export function moveItems(
+  combo: Combo,
+  moves: { id: string; position: Point }[],
+  carried = carriedBy(
+    combo,
+    moves.map(({ id }) => id)
+  )
+): Combo {
+  const to = new Map(moves.map(({ id, position }) => [id, position]))
+  const lead = combo.frames?.find(({ id }) => to.has(id))
+  const goal = lead && to.get(lead.id)
+  const along = new Set(carried)
+  const move = <T extends Point & { id: string }>(item: T): T => {
+    const position = to.get(item.id)
+    if (position) return { ...item, x: position.x, y: position.y }
+    if (!lead || !goal || !along.has(item.id)) return item
+    return {
+      ...item,
+      x: item.x + goal.x - lead.x,
+      y: item.y + goal.y - lead.y,
+    }
+  }
+  return {
+    ...combo,
+    cards: combo.cards.map(move),
+    notes: combo.notes.map(move),
+    ...(combo.frames && { frames: combo.frames.map(move) }),
+  }
+}
+
 /** Adds an arrow. Two cards have one at most, so a second one turns it. */
 export function addLink(
   combo: Combo,
@@ -95,19 +230,22 @@ const change = <T extends { id: string }>(
   part: Partial<T>
 ): T[] => items.map((item) => (item.id === id ? { ...item, ...part } : item))
 
-/** Changes the card, note or arrow with this id. */
+/** Changes the card, note, arrow or box with this id. */
 export const updateItem = (
   combo: Combo,
   id: string,
-  part: Partial<Point & Pick<ComboCard, 'key'> & Pick<ComboNote, 'text'>>
+  part: Partial<
+    Pick<ComboCard, 'key'> & Pick<ComboNote, 'text'> & Omit<ComboFrame, 'id'>
+  >
 ): Combo => ({
   ...combo,
   cards: change(combo.cards, id, part),
   notes: change(combo.notes, id, part),
   links: change(combo.links, id, part),
+  ...(combo.frames && { frames: change(combo.frames, id, part) }),
 })
 
-/** Removes cards, notes and arrows, and the arrows of the removed cards. */
+/** Removes items, and the arrows of removed cards. A box leaves its content. */
 export function removeItems(combo: Combo, ids: string[]): Combo {
   const gone = new Set(ids)
   return {
@@ -117,6 +255,9 @@ export function removeItems(combo: Combo, ids: string[]): Combo {
     links: combo.links.filter(
       ({ id, from, to }) => !gone.has(id) && !gone.has(from) && !gone.has(to)
     ),
+    ...(combo.frames && {
+      frames: combo.frames.filter(({ id }) => !gone.has(id)),
+    }),
   }
 }
 
@@ -126,14 +267,24 @@ export function freeSpot(combo: Combo, view: Box): Point {
   const stepY = KEY_SIZE.height + GAP / 2
   const columns = Math.max(1, Math.floor((view.width - GAP / 2) / stepX))
   const taken = [...combo.cards, ...combo.notes]
+  const locked = (combo.frames ?? []).filter((frame) => frame.locked)
   for (let i = 0; ; i++) {
     const x = Math.round(view.x + GAP / 2 + (i % columns) * stepX)
     const y = Math.round(view.y + GAP / 2 + Math.floor(i / columns) * stepY)
-    const free = taken.every(
-      (item) =>
-        Math.abs(item.x - x) >= KEY_SIZE.width ||
-        Math.abs(item.y - y) >= KEY_SIZE.height
-    )
+    const free =
+      taken.every(
+        (item) =>
+          Math.abs(item.x - x) >= KEY_SIZE.width ||
+          Math.abs(item.y - y) >= KEY_SIZE.height
+      ) &&
+      // In a locked box, it could not be moved after that.
+      locked.every(
+        (frame) =>
+          x + KEY_SIZE.width <= frame.x ||
+          x >= frame.x + frame.width ||
+          y + KEY_SIZE.height <= frame.y ||
+          y >= frame.y + frame.height
+      )
     if (free) return { x, y }
   }
 }

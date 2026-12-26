@@ -32,6 +32,7 @@ import { Route as AuthenticatedMembersIndexRouteImport } from './routes/_authent
 import { Route as AuthenticatedLethalIndexRouteImport } from './routes/_authenticated/lethal/index'
 import { Route as AuthenticatedHelpCenterIndexRouteImport } from './routes/_authenticated/help-center/index'
 import { Route as AuthenticatedDecksIndexRouteImport } from './routes/_authenticated/decks/index'
+import { Route as AuthenticatedCombosIndexRouteImport } from './routes/_authenticated/combos/index'
 import { Route as AuthenticatedChatsIndexRouteImport } from './routes/_authenticated/chats/index'
 import { Route as AuthenticatedCardsIndexRouteImport } from './routes/_authenticated/cards/index'
 import { Route as AuthenticatedArticlesIndexRouteImport } from './routes/_authenticated/articles/index'
@@ -48,6 +49,7 @@ import { Route as AuthenticatedLethalPuzzleIdIndexRouteImport } from './routes/_
 import { Route as AuthenticatedArticlesArticleIdIndexRouteImport } from './routes/_authenticated/articles/$articleId/index'
 import { Route as AuthenticatedLethalPuzzleIdEditRouteImport } from './routes/_authenticated/lethal/$puzzleId/edit'
 import { Route as AuthenticatedDecksEveryoneDeckIdRouteImport } from './routes/_authenticated/decks/everyone/$deckId'
+import { Route as AuthenticatedCombosDeckIdComboIdRouteImport } from './routes/_authenticated/combos/$deckId/$comboId'
 import { Route as AuthenticatedArticlesArticleIdEditRouteImport } from './routes/_authenticated/articles/$articleId/edit'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -170,6 +172,12 @@ const AuthenticatedDecksIndexRoute = AuthenticatedDecksIndexRouteImport.update({
   path: '/decks/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCombosIndexRoute =
+  AuthenticatedCombosIndexRouteImport.update({
+    id: '/combos/',
+    path: '/combos/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedChatsIndexRoute = AuthenticatedChatsIndexRouteImport.update({
   id: '/chats/',
   path: '/chats/',
@@ -263,6 +271,12 @@ const AuthenticatedDecksEveryoneDeckIdRoute =
     path: '/decks/everyone/$deckId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCombosDeckIdComboIdRoute =
+  AuthenticatedCombosDeckIdComboIdRouteImport.update({
+    id: '/combos/$deckId/$comboId',
+    path: '/combos/$deckId/$comboId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedArticlesArticleIdEditRoute =
   AuthenticatedArticlesArticleIdEditRouteImport.update({
     id: '/articles/$articleId/edit',
@@ -296,6 +310,7 @@ export interface FileRoutesByFullPath {
   '/articles/': typeof AuthenticatedArticlesIndexRoute
   '/cards/': typeof AuthenticatedCardsIndexRoute
   '/chats/': typeof AuthenticatedChatsIndexRoute
+  '/combos/': typeof AuthenticatedCombosIndexRoute
   '/decks/': typeof AuthenticatedDecksIndexRoute
   '/help-center/': typeof AuthenticatedHelpCenterIndexRoute
   '/lethal/': typeof AuthenticatedLethalIndexRoute
@@ -306,6 +321,7 @@ export interface FileRoutesByFullPath {
   '/users/': typeof AuthenticatedUsersIndexRoute
   '/videos/': typeof AuthenticatedVideosIndexRoute
   '/articles/$articleId/edit': typeof AuthenticatedArticlesArticleIdEditRoute
+  '/combos/$deckId/$comboId': typeof AuthenticatedCombosDeckIdComboIdRoute
   '/decks/everyone/$deckId': typeof AuthenticatedDecksEveryoneDeckIdRoute
   '/lethal/$puzzleId/edit': typeof AuthenticatedLethalPuzzleIdEditRoute
   '/articles/$articleId/': typeof AuthenticatedArticlesArticleIdIndexRoute
@@ -336,6 +352,7 @@ export interface FileRoutesByTo {
   '/articles': typeof AuthenticatedArticlesIndexRoute
   '/cards': typeof AuthenticatedCardsIndexRoute
   '/chats': typeof AuthenticatedChatsIndexRoute
+  '/combos': typeof AuthenticatedCombosIndexRoute
   '/decks': typeof AuthenticatedDecksIndexRoute
   '/help-center': typeof AuthenticatedHelpCenterIndexRoute
   '/lethal': typeof AuthenticatedLethalIndexRoute
@@ -346,6 +363,7 @@ export interface FileRoutesByTo {
   '/users': typeof AuthenticatedUsersIndexRoute
   '/videos': typeof AuthenticatedVideosIndexRoute
   '/articles/$articleId/edit': typeof AuthenticatedArticlesArticleIdEditRoute
+  '/combos/$deckId/$comboId': typeof AuthenticatedCombosDeckIdComboIdRoute
   '/decks/everyone/$deckId': typeof AuthenticatedDecksEveryoneDeckIdRoute
   '/lethal/$puzzleId/edit': typeof AuthenticatedLethalPuzzleIdEditRoute
   '/articles/$articleId': typeof AuthenticatedArticlesArticleIdIndexRoute
@@ -379,6 +397,7 @@ export interface FileRoutesById {
   '/_authenticated/articles/': typeof AuthenticatedArticlesIndexRoute
   '/_authenticated/cards/': typeof AuthenticatedCardsIndexRoute
   '/_authenticated/chats/': typeof AuthenticatedChatsIndexRoute
+  '/_authenticated/combos/': typeof AuthenticatedCombosIndexRoute
   '/_authenticated/decks/': typeof AuthenticatedDecksIndexRoute
   '/_authenticated/help-center/': typeof AuthenticatedHelpCenterIndexRoute
   '/_authenticated/lethal/': typeof AuthenticatedLethalIndexRoute
@@ -389,6 +408,7 @@ export interface FileRoutesById {
   '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
   '/_authenticated/videos/': typeof AuthenticatedVideosIndexRoute
   '/_authenticated/articles/$articleId/edit': typeof AuthenticatedArticlesArticleIdEditRoute
+  '/_authenticated/combos/$deckId/$comboId': typeof AuthenticatedCombosDeckIdComboIdRoute
   '/_authenticated/decks/everyone/$deckId': typeof AuthenticatedDecksEveryoneDeckIdRoute
   '/_authenticated/lethal/$puzzleId/edit': typeof AuthenticatedLethalPuzzleIdEditRoute
   '/_authenticated/articles/$articleId/': typeof AuthenticatedArticlesArticleIdIndexRoute
@@ -422,6 +442,7 @@ export interface FileRouteTypes {
     | '/articles/'
     | '/cards/'
     | '/chats/'
+    | '/combos/'
     | '/decks/'
     | '/help-center/'
     | '/lethal/'
@@ -432,6 +453,7 @@ export interface FileRouteTypes {
     | '/users/'
     | '/videos/'
     | '/articles/$articleId/edit'
+    | '/combos/$deckId/$comboId'
     | '/decks/everyone/$deckId'
     | '/lethal/$puzzleId/edit'
     | '/articles/$articleId/'
@@ -462,6 +484,7 @@ export interface FileRouteTypes {
     | '/articles'
     | '/cards'
     | '/chats'
+    | '/combos'
     | '/decks'
     | '/help-center'
     | '/lethal'
@@ -472,6 +495,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/videos'
     | '/articles/$articleId/edit'
+    | '/combos/$deckId/$comboId'
     | '/decks/everyone/$deckId'
     | '/lethal/$puzzleId/edit'
     | '/articles/$articleId'
@@ -504,6 +528,7 @@ export interface FileRouteTypes {
     | '/_authenticated/articles/'
     | '/_authenticated/cards/'
     | '/_authenticated/chats/'
+    | '/_authenticated/combos/'
     | '/_authenticated/decks/'
     | '/_authenticated/help-center/'
     | '/_authenticated/lethal/'
@@ -514,6 +539,7 @@ export interface FileRouteTypes {
     | '/_authenticated/users/'
     | '/_authenticated/videos/'
     | '/_authenticated/articles/$articleId/edit'
+    | '/_authenticated/combos/$deckId/$comboId'
     | '/_authenticated/decks/everyone/$deckId'
     | '/_authenticated/lethal/$puzzleId/edit'
     | '/_authenticated/articles/$articleId/'
@@ -698,6 +724,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDecksIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/combos/': {
+      id: '/_authenticated/combos/'
+      path: '/combos'
+      fullPath: '/combos/'
+      preLoaderRoute: typeof AuthenticatedCombosIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/chats/': {
       id: '/_authenticated/chats/'
       path: '/chats'
@@ -810,6 +843,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDecksEveryoneDeckIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/combos/$deckId/$comboId': {
+      id: '/_authenticated/combos/$deckId/$comboId'
+      path: '/combos/$deckId/$comboId'
+      fullPath: '/combos/$deckId/$comboId'
+      preLoaderRoute: typeof AuthenticatedCombosDeckIdComboIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/articles/$articleId/edit': {
       id: '/_authenticated/articles/$articleId/edit'
       path: '/articles/$articleId/edit'
@@ -854,6 +894,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedArticlesIndexRoute: typeof AuthenticatedArticlesIndexRoute
   AuthenticatedCardsIndexRoute: typeof AuthenticatedCardsIndexRoute
   AuthenticatedChatsIndexRoute: typeof AuthenticatedChatsIndexRoute
+  AuthenticatedCombosIndexRoute: typeof AuthenticatedCombosIndexRoute
   AuthenticatedDecksIndexRoute: typeof AuthenticatedDecksIndexRoute
   AuthenticatedHelpCenterIndexRoute: typeof AuthenticatedHelpCenterIndexRoute
   AuthenticatedLethalIndexRoute: typeof AuthenticatedLethalIndexRoute
@@ -863,6 +904,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedUsersIndexRoute: typeof AuthenticatedUsersIndexRoute
   AuthenticatedVideosIndexRoute: typeof AuthenticatedVideosIndexRoute
   AuthenticatedArticlesArticleIdEditRoute: typeof AuthenticatedArticlesArticleIdEditRoute
+  AuthenticatedCombosDeckIdComboIdRoute: typeof AuthenticatedCombosDeckIdComboIdRoute
   AuthenticatedDecksEveryoneDeckIdRoute: typeof AuthenticatedDecksEveryoneDeckIdRoute
   AuthenticatedLethalPuzzleIdEditRoute: typeof AuthenticatedLethalPuzzleIdEditRoute
   AuthenticatedArticlesArticleIdIndexRoute: typeof AuthenticatedArticlesArticleIdIndexRoute
@@ -880,6 +922,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedArticlesIndexRoute: AuthenticatedArticlesIndexRoute,
   AuthenticatedCardsIndexRoute: AuthenticatedCardsIndexRoute,
   AuthenticatedChatsIndexRoute: AuthenticatedChatsIndexRoute,
+  AuthenticatedCombosIndexRoute: AuthenticatedCombosIndexRoute,
   AuthenticatedDecksIndexRoute: AuthenticatedDecksIndexRoute,
   AuthenticatedHelpCenterIndexRoute: AuthenticatedHelpCenterIndexRoute,
   AuthenticatedLethalIndexRoute: AuthenticatedLethalIndexRoute,
@@ -890,6 +933,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedVideosIndexRoute: AuthenticatedVideosIndexRoute,
   AuthenticatedArticlesArticleIdEditRoute:
     AuthenticatedArticlesArticleIdEditRoute,
+  AuthenticatedCombosDeckIdComboIdRoute: AuthenticatedCombosDeckIdComboIdRoute,
   AuthenticatedDecksEveryoneDeckIdRoute: AuthenticatedDecksEveryoneDeckIdRoute,
   AuthenticatedLethalPuzzleIdEditRoute: AuthenticatedLethalPuzzleIdEditRoute,
   AuthenticatedArticlesArticleIdIndexRoute:

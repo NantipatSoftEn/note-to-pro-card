@@ -14,6 +14,7 @@ import { page, userEvent } from 'vitest/browser'
 import { type Deck, useCollection } from '@/stores/collection-store'
 import { type CatalogRow } from '@/features/cards/data/card'
 import { fetchCatalog } from '@/features/cards/data/card-api'
+import { newCombo } from './data/combos'
 import { newMatchup } from './data/matchups'
 import { DeckEditor } from './deck-builder'
 
@@ -223,6 +224,82 @@ it('shows the board on the whole screen, with the cards on demand', async () => 
   await expect
     .element(page.getByRole('group', { name: 'Koby การ์ดรอง' }))
     .toBeVisible()
+})
+
+it('groups cards in a box that moves, changes colour and locks', async () => {
+  const combo = {
+    ...newCombo('Hit'),
+    cards: [
+      { id: 'a', cardId: 'XX01-002', x: 0, y: 0, key: false },
+      { id: 'b', cardId: 'XX01-003', x: 500, y: 0, key: false },
+    ],
+    notes: [{ id: 'n', text: 'รอ', x: 520, y: 260 }],
+  }
+  const { stored } = await open({
+    name: 'Navy',
+    leaderId: 'XX01-001',
+    cards: { 'XX01-002': 4, 'XX01-003': 4 },
+    combos: [combo],
+  })
+  await userEvent.click(button(/^คอมโบ/))
+  const koby = page.getByRole('group', { name: 'Koby การ์ดรอง' })
+  await expect.element(koby).toBeVisible()
+
+  await userEvent.click(button('ตีกรอบ'))
+  const layer = page.getByTestId('draw-frame')
+  const from = layer.element().getBoundingClientRect()
+  const card = koby.element().getBoundingClientRect()
+  await userEvent.dragAndDrop(layer, layer, {
+    sourcePosition: {
+      x: card.left - from.left - 20,
+      y: card.top - from.top - 60,
+    },
+    targetPosition: {
+      x: card.right - from.left + 20,
+      y: card.bottom - from.top + 40,
+    },
+  })
+  await expect.element(layer).not.toBeInTheDocument()
+  await userEvent.fill(page.getByLabelText('ชื่อกลุ่ม'), 'ตัวเปิด')
+  const frame = page.getByRole('group', { name: 'กรอบ ตัวเปิด' })
+  const pickColor = async (label: string, name: string) => {
+    await userEvent.click(button(label))
+    // The picker that was open before may still be fading out.
+    const picker = page.getByRole('dialog', { name: label })
+    await userEvent.click(picker.getByRole('button', { name }))
+  }
+  await pickColor('เปลี่ยนสีกรอบ', 'เขียว')
+  await pickColor('เปลี่ยนสีโน้ต', 'ชมพู')
+
+  /** Pulls the box down by its empty lower part. */
+  const drag = () => {
+    const { width, height } = frame.element().getBoundingClientRect()
+    return userEvent.dragAndDrop(frame, frame, {
+      sourcePosition: { x: width / 2, y: height - 20 },
+      targetPosition: { x: width / 2, y: height + 40 },
+      // The first move only starts a drag.
+      steps: 5,
+    })
+  }
+  await drag()
+  await userEvent.click(button('อัปเดตเด็ค'))
+  const saved = stored()!.combos![0]
+  expect(saved.frames).toMatchObject([
+    { name: 'ตัวเปิด', color: 'green', locked: false },
+  ])
+  expect(saved.notes[0]).toMatchObject({ color: 'pink', x: 520, y: 260 })
+  expect(saved.cards[0].y).toBeGreaterThan(20)
+  expect(saved.cards[1]).toEqual(combo.cards[1])
+
+  await userEvent.click(button('ล็อคกรอบ'))
+  await expect.element(button('ลบกรอบ')).not.toBeInTheDocument()
+  await expect.element(button('เอา Koby ออกจากบอร์ด')).not.toBeInTheDocument()
+  await drag()
+  await userEvent.click(button('อัปเดตเด็ค'))
+  expect(stored()!.combos![0].cards).toEqual(saved.cards)
+  expect(stored()!.combos![0].frames).toEqual([
+    { ...saved.frames![0], locked: true },
+  ])
 })
 
 it('keeps a plan and boards against decks of my own', async () => {

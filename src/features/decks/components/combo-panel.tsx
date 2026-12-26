@@ -6,6 +6,7 @@ import {
   Minimize,
   PanelLeft,
   Plus,
+  SquareDashed,
   StickyNote,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -53,6 +54,7 @@ export function ComboPanel({
   onOpen,
 }: ComboPanelProps) {
   const [full, setFull] = useState(false)
+  const [drawing, setDrawing] = useState(false)
   const [showTray, setShowTray] = useState(false)
 
   if (!combo)
@@ -119,6 +121,17 @@ export function ComboPanel({
       <StickyNote /> แปะโน้ต
     </button>
   )
+  const frameButton = (
+    <button
+      type='button'
+      aria-pressed={drawing}
+      title='ลากบนบอร์ดเพื่อตีกรอบรอบการ์ดที่เป็นกลุ่มเดียวกัน'
+      className={pill(drawing)}
+      onClick={() => setDrawing(!drawing)}
+    >
+      <SquareDashed /> ตีกรอบ
+    </button>
+  )
   const board = (
     <ComboBoard
       // Another combo starts with its own view and selection.
@@ -128,8 +141,10 @@ export function ComboPanel({
       inDeck={inDeck}
       onChange={update}
       onOpen={onOpen}
+      drawing={drawing}
+      onDrawn={() => setDrawing(false)}
     >
-      {combo.cards.length === 0 && (
+      {combo.cards.length === 0 && !drawing && (
         <p className='pointer-events-none absolute inset-0 grid place-items-center p-8 text-center text-sm text-muted-foreground'>
           ลากการ์ดมาวางตรงนี้ หรือแตะการ์ดเพื่อวาง
         </p>
@@ -160,6 +175,7 @@ export function ComboPanel({
           <Maximize /> เต็มจอ
         </button>
         {noteButton}
+        {frameButton}
         <button
           type='button'
           className={pill()}
@@ -180,7 +196,8 @@ export function ComboPanel({
       </div>
       <p className='border-t px-3 py-2 text-xs text-muted-foreground'>
         กดดาวเพื่อตั้งเป็นคีย์การ์ด · ลากปุ่มลูกศรไปหาการ์ดอีกใบเพื่อโยงเส้น
-        หรือแตะลูกศรแล้วแตะการ์ดปลายทาง · กดที่เส้นเพื่อพิมพ์ข้อความ
+        หรือแตะลูกศรแล้วแตะการ์ดปลายทาง · กดที่เส้นเพื่อพิมพ์ข้อความ ·
+        กดตีกรอบแล้วลากบนบอร์ดเพื่อจัดกลุ่ม ลากกรอบแล้วของข้างในไปด้วย
       </p>
       {/* Not modal, so that messages and card details over it still work. */}
       <DialogPrimitive.Root open={full} onOpenChange={setFull} modal={false}>
@@ -210,6 +227,7 @@ export function ComboPanel({
               <div className='flex min-w-0 flex-1 items-center gap-2 overflow-x-auto p-0.5'>
                 {tabs}
                 {noteButton}
+                {frameButton}
               </div>
               <button
                 type='button'
