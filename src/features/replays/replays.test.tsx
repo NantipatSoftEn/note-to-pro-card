@@ -167,6 +167,25 @@ it('steps through the game and keeps a note for each turn', async () => {
     .toBeInTheDocument()
 })
 
+it('plays the game by itself and stops for a note', async () => {
+  await show(<OwnReplay id='r1' />)
+  const place = page.getByRole('slider', { name: 'จังหวะ' })
+  await page.getByLabelText('ความเร็ว').selectOptions('4')
+  await button('เล่น').click()
+  await expect.element(button('หยุด')).toBeInTheDocument()
+  await expect.element(place).not.toHaveValue('0')
+  await page.getByLabelText(/^โน้ตเทิร์น/).click()
+  await expect.element(button('เล่น')).toBeInTheDocument()
+
+  // It stops at the end, and starts over from there.
+  await button('เล่น').click()
+  await expect.element(button('จังหวะถัดไป'), { timeout: 8000 }).toBeDisabled()
+  await page.getByLabelText('ความเร็ว').selectOptions('0.5')
+  await button('เล่น').click()
+  await expect.element(place).toHaveValue('0')
+  await expect.element(button('หยุด')).toBeInTheDocument()
+})
+
 it('hides what the player could not see', async () => {
   await show(<OwnReplay id='r1' />)
   const hidden = button('Usopp มือคู่แข่ง')

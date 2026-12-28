@@ -7,6 +7,8 @@ import {
   ClipboardCopy,
   Eye,
   EyeOff,
+  Pause,
+  Play,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -24,6 +26,7 @@ import {
   cardName,
   playedActions,
 } from '../data/action-text'
+import { holdOf, SPEEDS } from '../data/playback'
 import { boardAt, type Notes, ownerOf, type Replay } from '../data/replay'
 import { replayPrompt } from '../data/replay-prompt'
 import { turnStats } from '../data/stats'
@@ -34,9 +37,14 @@ const who = { me: 'เรา', foe: 'คู่แข่ง' }
 /** Fields where the arrow keys already do something. */
 const usesArrows = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
-  target.closest('input, textarea, [role=tab], [role=dialog]') !== null
+  target.closest('input, textarea, select, [role=tab], [role=dialog]') !== null
 
-/** A game on the board, one moment at a time. */
+/** Fields and buttons where the space bar already does something. */
+const usesSpace = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  target.closest('input, textarea, select, button, a, [role=dialog]') !== null
+
+/** A game on the board, one moment at a time or played like a film. */
 export function ReplayViewer({
   replay,
   notes,
@@ -56,6 +64,10 @@ export function ReplayViewer({
   const [index, setIndex] = useState(0)
   const [showsHidden, setShowsHidden] = useState(true)
   const [selected, setSelected] = useState<string | null>(null)
+  const [wantsPlay, setWantsPlay] = useState(false)
+  const [speed, setSpeed] = useState(1)
+  const last = frames.length - 1
+  const isPlaying = wantsPlay && index < last
   const frame = frames[index]
   const { turn } = frame
   const sides = useMemo(
@@ -78,16 +90,38 @@ export function ReplayViewer({
   const nextTurn = () =>
     goTo(at < turns.length - 1 ? firstOf(turns[at + 1]) : frames.length - 1)
 
-  const move = useRef(goTo)
+  const togglePlay = () => {
+    // The end has nothing left to play, so it starts over.
+    if (index === last) goTo(0)
+    setWantsPlay(!isPlaying)
+    setSelected(null)
+  }
   useEffect(() => {
-    move.current = goTo
+    if (!isPlaying) return
+    const timer = setTimeout(
+      () => {
+        setIndex(index + 1)
+        // Going back from the end does not start the game again.
+        if (index + 1 === last) setWantsPlay(false)
+      },
+      holdOf(replay, index) / speed
+    )
+    return () => clearTimeout(timer)
+  }, [isPlaying, replay, index, last, speed])
+
+  const move = useRef({ goTo, togglePlay })
+  useEffect(() => {
+    move.current = { goTo, togglePlay }
   })
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return
-      if (usesArrows(event.target)) return
-      if (event.key === 'ArrowLeft') move.current(index - 1)
-      else if (event.key === 'ArrowRight') move.current(index + 1)
+      if (event.key === ' ') {
+        if (event.repeat || usesSpace(event.target)) return
+        move.current.togglePlay()
+      } else if (usesArrows(event.target)) return
+      else if (event.key === 'ArrowLeft') move.current.goTo(index - 1)
+      else if (event.key === 'ArrowRight') move.current.goTo(index + 1)
       else return
       event.preventDefault()
     }
@@ -135,7 +169,10 @@ export function ReplayViewer({
         cards={cards}
         selected={selected}
         fighting={frame.fight}
-        onPiece={(id) => setSelected(id === selected ? null : id)}
+        onPiece={(id) => {
+          setWantsPlay(false)
+          setSelected(id === selected ? null : id)
+        }}
       />
       {place && (
         <FloatingPanel
@@ -156,7 +193,10 @@ export function ReplayViewer({
         aria-label='เลื่อนดูเกม'
         className='sticky bottom-0 z-30 space-y-2 rounded-t-lg border bg-background p-3'
       >
-        <p aria-live='polite' className='min-h-5 text-sm wrap-anywhere'>
+        <p
+          aria-live={isPlaying ? 'off' : 'polite'}
+          className='min-h-5 text-sm wrap-anywhere'
+        >
           <span className='font-semibold'>
             เทิร์น {turn} ({who[ownerOf(replay, frame.turnPlayer)]})
           </span>{' '}
@@ -167,56 +207,80 @@ export function ReplayViewer({
             )
             .join(' · ')}
         </p>
-        <div className='flex items-center gap-1'>
-          <Button
-            size='icon'
-            variant='outline'
-            aria-label='ต้นเทิร์นก่อน'
-            disabled={index === 0}
-            onClick={previousTurn}
-          >
-            <ChevronFirst />
-          </Button>
-          <Button
-            size='icon'
-            variant='outline'
-            aria-label='จังหวะก่อน'
-            disabled={index === 0}
-            onClick={() => goTo(index - 1)}
-          >
-            <ChevronLeft />
-          </Button>
+        <div className='flex items-center gap-2'>
           <input
             type='range'
             aria-label='จังหวะ'
             aria-valuetext={`จังหวะ ${index + 1} จาก ${frames.length} เทิร์น ${turn}`}
             className='min-w-0 flex-1 accent-foreground'
             min={0}
-            max={frames.length - 1}
+            max={last}
             value={index}
             onChange={(event) => goTo(Number(event.target.value))}
           />
-          <Button
-            size='icon'
-            variant='outline'
-            aria-label='จังหวะถัดไป'
-            disabled={index === frames.length - 1}
-            onClick={() => goTo(index + 1)}
-          >
-            <ChevronRight />
-          </Button>
-          <Button
-            size='icon'
-            variant='outline'
-            aria-label='เทิร์นถัดไป'
-            disabled={index === frames.length - 1}
-            onClick={nextTurn}
-          >
-            <ChevronLast />
-          </Button>
-          <span className='ps-2 text-xs text-muted-foreground tabular-nums'>
+          <span className='text-xs text-muted-foreground tabular-nums'>
             {index + 1}/{frames.length}
           </span>
+        </div>
+        <div className='grid grid-cols-[1fr_auto_1fr] items-center'>
+          <div className='col-start-2 flex items-center gap-1'>
+            <Button
+              size='icon'
+              variant='outline'
+              aria-label='ต้นเทิร์นก่อน'
+              disabled={index === 0}
+              onClick={previousTurn}
+            >
+              <ChevronFirst />
+            </Button>
+            <Button
+              size='icon'
+              variant='outline'
+              aria-label='จังหวะก่อน'
+              disabled={index === 0}
+              onClick={() => goTo(index - 1)}
+            >
+              <ChevronLeft />
+            </Button>
+            <Button
+              size='icon'
+              aria-label={isPlaying ? 'หยุด' : 'เล่น'}
+              onClick={togglePlay}
+            >
+              {isPlaying ? <Pause /> : <Play />}
+            </Button>
+            <Button
+              size='icon'
+              variant='outline'
+              aria-label='จังหวะถัดไป'
+              disabled={index === last}
+              onClick={() => goTo(index + 1)}
+            >
+              <ChevronRight />
+            </Button>
+            <Button
+              size='icon'
+              variant='outline'
+              aria-label='เทิร์นถัดไป'
+              disabled={index === last}
+              onClick={nextTurn}
+            >
+              <ChevronLast />
+            </Button>
+          </div>
+          <select
+            aria-label='ความเร็ว'
+            // Phones zoom in on a field with smaller letters.
+            className='h-9 justify-self-end rounded-md border bg-background px-2 text-base tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm'
+            value={speed}
+            onChange={(event) => setSpeed(Number(event.target.value))}
+          >
+            {SPEEDS.map((value) => (
+              <option key={value} value={value}>
+                {value}×
+              </option>
+            ))}
+          </select>
         </div>
       </section>
       <Tabs defaultValue='notes'>
@@ -225,7 +289,14 @@ export function ReplayViewer({
           <TabsTrigger value='stats'>สถิติ</TabsTrigger>
         </TabsList>
         <TabsContent value='notes' className='grid gap-4 md:grid-cols-2'>
-          <TurnNote key={turn} turn={turn} notes={notes} onNotes={onNotes} />
+          <TurnNote
+            key={turn}
+            turn={turn}
+            notes={notes}
+            onNotes={onNotes}
+            // The next turn would take the field away.
+            onWrite={() => setWantsPlay(false)}
+          />
           <section aria-label='การเล่นในเทิร์นนี้' className='space-y-2'>
             <h2 className='font-semibold'>การเล่นในเทิร์น {turn}</h2>
             <ol className='space-y-0.5 text-sm'>
@@ -264,10 +335,12 @@ function TurnNote({
   turn,
   notes,
   onNotes,
+  onWrite,
 }: {
   turn: number
   notes: Notes
   onNotes?: (notes: Notes) => void
+  onWrite: () => void
 }) {
   const saved = notes[turn] ?? ''
   const [text, setText] = useState(saved)
@@ -303,6 +376,7 @@ function TurnNote({
             maxLength={5000}
             value={text}
             onChange={(event) => setText(event.target.value)}
+            onFocus={onWrite}
             onBlur={save}
           />
           <p className='text-xs text-muted-foreground'>
