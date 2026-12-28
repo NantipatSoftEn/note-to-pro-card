@@ -133,6 +133,24 @@ const socketMessages = [
     sig: 'secret-signature',
   },
   { t: 'pong' },
+  {
+    t: 'replayInfo',
+    pack: {
+      steps: intents.map(({ type }) => ({
+        ev:
+          type === 'resolveBattle'
+            ? [
+                {
+                  type: 'BATTLE_RESOLVED',
+                  attackerPower: 6000,
+                  defenderPower: 7000,
+                  attackerWon: false,
+                },
+              ]
+            : [],
+      })),
+    },
+  },
   ...boards.flatMap((board, step) =>
     board
       ? [

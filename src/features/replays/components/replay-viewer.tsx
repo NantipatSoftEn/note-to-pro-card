@@ -18,14 +18,13 @@ import { FloatingPanel } from '@/features/lethal/components/floating-panel'
 import { PieceInfo } from '@/features/lethal/components/piece-tools'
 import { type Cards } from '@/features/lethal/data/card-rules'
 import { findPiece, pileOf } from '@/features/lethal/data/game'
-import { actionText, cardName, isQuiet } from '../data/action-text'
 import {
   actionsBefore,
-  boardAt,
-  type Notes,
-  ownerOf,
-  type Replay,
-} from '../data/replay'
+  actionText,
+  cardName,
+  playedActions,
+} from '../data/action-text'
+import { boardAt, type Notes, ownerOf, type Replay } from '../data/replay'
 import { replayPrompt } from '../data/replay-prompt'
 import { turnStats } from '../data/stats'
 import { TurnStatsTable } from './turn-stats'
@@ -105,10 +104,8 @@ export function ReplayViewer({
     }
   }
 
-  const just = actionsBefore(replay, index).filter((item) => !isQuiet(item))
-  const played = replay.actions
-    .map((action, i) => ({ action, step: i + 1 }))
-    .filter(({ action }) => action.turn === turn && !isQuiet(action))
+  const just = actionsBefore(replay, index)
+  const played = playedActions(replay, ({ action }) => action.turn === turn)
   /** The first moment at which the action is done. */
   const frameOf = (step: number) => {
     const found = frames.findIndex((item) => item.step >= step)

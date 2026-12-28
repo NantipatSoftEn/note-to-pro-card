@@ -1,17 +1,71 @@
 import { type Cards } from '@/features/lethal/data/card-rules'
-import { type Action } from './replay'
+import { type Action, type Replay } from './replay'
 
 /** Steps of the rules that say nothing about how the game was played. */
 const QUIET = new Set(['declareCounter', 'resolveBattle', 'chooseEffectOrder'])
 
-export const isQuiet = ({ type, cards, yes }: Action) =>
-  QUIET.has(type) ||
+const isQuiet = ({ type, cards, yes, battle, lifeLeft, ko }: Action) =>
+  (QUIET.has(type) && !battle && !ko && lifeLeft === undefined) ||
   (type === 'declareBlocker' && !cards?.length) ||
   // Nothing was paid, so nothing happened.
   (type === 'resolveActivationCost' && yes === false)
 
-/** One action in Thai. Card names come from `name`. */
+export type Played = {
+  action: Action
+  /** The step that the action leads to. */
+  step: number
+}
+
+/** What is worth telling. DON!! cards given one by one are told at once. */
+export function playedActions(
+  replay: Replay,
+  isWanted: (played: Played) => boolean
+): Played[] {
+  const told: Played[] = []
+  replay.actions.forEach((action, i) => {
+    const played = { action, step: i + 1 }
+    if (isQuiet(action) || !isWanted(played)) return
+    const last = told.at(-1)
+    if (
+      last?.step === i &&
+      action.type === 'giveDon' &&
+      last.action.type === 'giveDon' &&
+      last.action.target === action.target
+    )
+      told[told.length - 1] = {
+        action: { ...action, amount: (last.action.amount ?? 1) + 1 },
+        step: played.step,
+      }
+    else told.push(played)
+  })
+  return told
+}
+
+/** What is done between the moment before this one and this one. */
+export function actionsBefore(replay: Replay, index: number): Action[] {
+  const from = index > 0 ? replay.frames[index - 1].step : 0
+  const to = replay.frames[index].step
+  return playedActions(replay, ({ step }) => step > from && step <= to).map(
+    ({ action }) => action
+  )
+}
+
+/** One action in Thai, with what came of it. Card names come from `name`. */
 export function actionText(
+  action: Action,
+  name: (code: string) => string
+): string {
+  const { battle, lifeLeft, ko } = action
+  return [
+    battle
+      ? `ผลการตี ${battle.attacker} ต่อ ${battle.defender} ${battle.won ? 'ตีเข้า' : 'ตีไม่เข้า'}`
+      : doneText(action, name),
+    ...(lifeLeft === undefined ? [] : [`ไลฟ์เหลือ ${lifeLeft}`]),
+    ...(ko ? [`KO ${ko.map(name).join(', ')}`] : []),
+  ].join(' ')
+}
+
+function doneText(
   { type, cards = [], target = '', yes, amount }: Action,
   name: (code: string) => string
 ): string {
@@ -37,9 +91,11 @@ export function actionText(
     case 'playCounter':
       return withList('เคาน์เตอร์ด้วย')
     case 'giveDon':
-      return `ติด DON!! ให้ ${name(target)}`
-    case 'activateAbility':
-      return withList('ใช้ความสามารถของ')
+      return `ติด DON!! ${amount ?? 1} ใบให้ ${name(target)}`
+    case 'activateAbility': {
+      const [source = '', ...cost] = cards.map(name)
+      return `ใช้ความสามารถของ ${source}${cost.length ? ` โดยจ่าย ${cost.join(', ')}` : ''}`
+    }
     case 'resolveActivationCost':
       return withList('จ่ายค่าใช้ความสามารถ')
     case 'chooseTargets':

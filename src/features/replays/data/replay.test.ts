@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { type Card } from '@/features/cards/data/card'
 import { powerOf } from '@/features/lethal/data/card-rules'
-import { actionText, cardName } from './action-text'
+import {
+  actionsBefore,
+  actionText,
+  cardName,
+  playedActions,
+} from './action-text'
 import { readHar } from './read-har'
-import { actionsBefore, boardAt, turnsOf } from './replay'
+import { boardAt, turnsOf } from './replay'
 import { replayPrompt } from './replay-prompt'
 import { sampleHar, sampleMessages } from './sample'
 import { turnStats } from './stats'
@@ -39,7 +44,7 @@ describe('reading a HAR file', () => {
     expect(rest).toEqual({
       matchId: 'game-1',
       names: ['Me', 'Rival'],
-      total: 9,
+      missing: 1,
     })
     expect(replay.frames.map(({ step }) => step)).toEqual([
       0, 1, 2, 3, 5, 6, 7, 8,
@@ -107,6 +112,34 @@ describe('a moment', () => {
     expect(text(2)).toEqual(['ลงตัวละคร Zoro'])
     expect(text(4)[0]).toBe('Luffy ตี Kaido')
     expect(text(5)).toEqual(['เคาน์เตอร์ด้วย Usopp'])
+    expect(text(6)).toEqual(['ผลการตี 6000 ต่อ 7000 ตีไม่เข้า'])
+  })
+
+  it('tells DON!! cards given one by one, a cost and a K.O. at once', () => {
+    const base = { player: 0, turn: 1 } as const
+    const don = { ...base, type: 'giveDon', target: 'XX01-001' }
+    const texts = playedActions(
+      {
+        ...replay,
+        actions: [
+          don,
+          don,
+          { ...don, target: 'XX01-002' },
+          {
+            ...base,
+            type: 'activateAbility',
+            cards: ['XX01-001', 'XX01-003'],
+            ko: ['XX01-002'],
+          },
+        ],
+      },
+      () => true
+    ).map(({ action }) => actionText(action, cardName(cards)))
+    expect(texts).toEqual([
+      'ติด DON!! 2 ใบให้ Luffy',
+      'ติด DON!! 1 ใบให้ Zoro',
+      'ใช้ความสามารถของ Luffy โดยจ่าย Usopp KO Zoro',
+    ])
   })
 })
 

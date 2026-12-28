@@ -15,8 +15,8 @@ export type ImportedReplay = {
   replay: Replay
   /** By seat. Empty when the file does not have them. */
   names: [string, string]
-  /** How many moments the whole game has. */
-  total: number
+  /** Moments that the page shows but the file lacks. */
+  missing: number
 }
 
 /** Said to the user as it is. */
@@ -79,6 +79,22 @@ const stateSchema = z.object({
 })
 type State = z.infer<typeof stateSchema>
 
+/** What came of each action. The game does not need it to be shown. */
+const infoSchema = z.object({
+  t: z.literal('replayInfo'),
+  pack: z.object({
+    steps: z.array(
+      z.object({ ev: z.array(z.looseObject({ type: z.string() })) })
+    ),
+  }),
+})
+type Outcomes = z.infer<typeof infoSchema>['pack']['steps']
+const battleSchema = z.object({
+  attackerPower: z.number(),
+  defenderPower: z.number(),
+  attackerWon: z.boolean(),
+})
+
 const harSchema = z.object({
   log: z.object({
     entries: z.array(
@@ -97,6 +113,7 @@ const harSchema = z.object({
 type Socket = {
   start: z.infer<typeof startSchema>['ticket']
   states: Map<number, State>
+  outcomes: Outcomes
 }
 
 function parseJson(text: string): unknown {
@@ -121,8 +138,15 @@ function readSocket(messages: { data: string }[]): Socket[] {
         throw new ReplayFileError(
           'รูปแบบรีเพลย์ในไฟล์เปลี่ยนไปจากที่เว็บรู้จัก จึงยังนำเข้าไม่ได้'
         )
-      sockets.push({ start: start.data.ticket, states: new Map() })
+      sockets.push({
+        start: start.data.ticket,
+        states: new Map(),
+        outcomes: [],
+      })
       steps = new Map()
+    } else if (kind === 'replayInfo' && current) {
+      const info = infoSchema.safeParse(message)
+      if (info.success) current.outcomes = info.data.pack.steps
     } else if (kind === 'rp') {
       const request = requestSchema.safeParse(message)
       if (request.success) steps.set(request.data.reqId, request.data.step)
@@ -146,8 +170,31 @@ function idsIn(intent: Intent): string[] {
     .filter((id): id is string => typeof id === 'string' && isCard(id))
 }
 
+function readOutcome(
+  events: Outcomes[number]['ev']
+): Pick<Action, 'battle' | 'lifeLeft' | 'ko'> {
+  const of = (type: string) => events.filter((event) => event.type === type)
+  const battle = battleSchema.safeParse(of('BATTLE_RESOLVED')[0])
+  const lifeLeft = of('LIFE_LOST').at(-1)?.remaining
+  const ko = of('CARD_KO').flatMap(({ code }) =>
+    typeof code === 'string' ? code : []
+  )
+  return {
+    ...(battle.success && {
+      battle: {
+        attacker: battle.data.attackerPower,
+        defender: battle.data.defenderPower,
+        won: battle.data.attackerWon,
+      },
+    }),
+    ...(typeof lifeLeft === 'number' && { lifeLeft }),
+    ...(ko.length > 0 && { ko }),
+  }
+}
+
 function readActions(
   intents: Intent[],
+  outcomes: Outcomes,
   codeOf: (id: string, step: number) => string
 ) {
   let turn = 1
@@ -157,7 +204,12 @@ function readActions(
     const { type, player } = intent
     const { targetInstanceId: target } = intent
     const names = idsIn(intent)
-    const action: Action = { player, type, turn }
+    const action: Action = {
+      player,
+      type,
+      turn,
+      ...readOutcome(outcomes[step]?.ev ?? []),
+    }
     const hasTarget =
       typeof target === 'string' &&
       (type === 'declareAttack' || type === 'giveDon')
@@ -182,7 +234,7 @@ function readActions(
   return { actions, fights }
 }
 
-function build({ start: { record }, states }: Socket): Replay {
+function build({ start: { record }, states, outcomes }: Socket): Replay {
   const steps = [...states.keys()].sort((a, b) => a - b)
   const pool: Replay['pool'] = []
   const places = new Map<string, number>()
@@ -201,7 +253,7 @@ function build({ start: { record }, states }: Socket): Replay {
       .sort((a, b) => Math.abs(a - step) - Math.abs(b - step))[0]
     return states.get(nearest)?.view.instances[id].code ?? ''
   }
-  const { actions, fights } = readActions(record.intents, codeOf)
+  const { actions, fights } = readActions(record.intents, outcomes, codeOf)
 
   const frames = steps.map((step): Frame => {
     const { view, offers } = states.get(step) as State
@@ -310,6 +362,10 @@ export function readHar(text: string): ImportedReplay {
     throw new ReplayFileError(
       'พบรีเพลย์แต่ยังไม่มีกระดาน กดเล่นรีเพลย์จนจบก่อน แล้วบันทึกไฟล์ใหม่'
     )
+  // The page shows DON!! cards given one after the other as a single moment.
+  const missing = game.start.record.intents.filter(
+    ({ type }, i) => type !== 'giveDon' && !game.states.has(i + 1)
+  ).length
   const page = readPage(
     entries.flatMap((entry) => entry.response?.content?.text ?? []),
     game.start.id
@@ -318,6 +374,6 @@ export function readHar(text: string): ImportedReplay {
     matchId: game.start.id,
     replay: { ...build(game), seat: page?.seat ?? 0 },
     names: page?.names ?? ['', ''],
-    total: game.start.record.intents.length + 1,
+    missing,
   }
 }

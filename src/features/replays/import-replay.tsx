@@ -107,9 +107,10 @@ export function ImportReplay({
       {game && (
         <>
           <p className='text-sm'>
-            พบกระดาน {found} จาก {game.total} จังหวะ
-            {found < game.total &&
-              ' จังหวะที่ขาดจะข้ามไป ถ้าอยากได้ครบให้กดเล่นจนจบแล้วบันทึกไฟล์ใหม่'}
+            พบกระดาน {found} จังหวะ{' '}
+            {game.missing > 0
+              ? `แต่ขาดไป ${game.missing} จังหวะ ถ้าอยากได้ครบให้กดเล่นจนจบแล้วบันทึกไฟล์ใหม่`
+              : 'ครบทั้งเกม'}
           </p>
           <RadioGroup
             aria-label='ฝั่งของคุณ'

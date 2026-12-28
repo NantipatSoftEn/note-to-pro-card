@@ -48,6 +48,12 @@ export type Action = {
   /** What was answered, for actions that answer a question. */
   yes?: boolean
   amount?: number
+  /** How a battle ended. Missing when the file does not tell. */
+  battle?: { attacker: number; defender: number; won: boolean }
+  /** Life cards left, when this took one. */
+  lifeLeft?: number
+  /** Numbers of the cards that this K.O.'d. */
+  ko?: string[]
 }
 
 export type ReplayDeck = { leader: string; cards: Record<string, number> }
@@ -74,12 +80,6 @@ export const ownerOf = (replay: Replay, player: Seat): Owner =>
 
 export const turnsOf = (replay: Replay) =>
   replay.frames[replay.frames.length - 1].turn
-
-/** The actions between the moment before this one and this one. */
-export function actionsBefore(replay: Replay, index: number): Action[] {
-  const from = index > 0 ? replay.frames[index - 1].step : 0
-  return replay.actions.slice(from, replay.frames[index].step)
-}
 
 function toPiece(
   { id, code, rested = false, don = 0, power }: ReplayPiece,

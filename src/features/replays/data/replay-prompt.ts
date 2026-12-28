@@ -1,7 +1,7 @@
 import { deckText } from '@/features/decks/lib/matchup-prompt'
 import { type Cards } from '@/features/lethal/data/card-rules'
 import { ZONES } from '@/features/lethal/data/puzzle'
-import { actionText, isQuiet } from './action-text'
+import { actionText, playedActions } from './action-text'
 import { type Notes, otherSeat, ownerOf, type Replay } from './replay'
 import { lastFrames } from './stats'
 
@@ -14,12 +14,13 @@ export function replayPrompt(replay: Replay, notes: Notes, cards: Cards) {
   const deck = (title: string, { leader, cards: list }: Replay['decks'][0]) =>
     deckText(title, { name: leader, leaderId: leader, cards: list }, cards)
   const turns = lastFrames(replay).map((frame) => {
-    const lines = replay.actions
-      .filter((action) => action.turn === frame.turn && !isQuiet(action))
-      .map(
-        (action) =>
-          `- ${who[ownerOf(replay, action.player)]}: ${actionText(action, name)}`
-      )
+    const lines = playedActions(
+      replay,
+      ({ action }) => action.turn === frame.turn
+    ).map(
+      ({ action }) =>
+        `- ${who[ownerOf(replay, action.player)]}: ${actionText(action, name)}`
+    )
     const board = ([replay.seat, otherSeat(replay.seat)] as const).map(
       (seat) => {
         const side = frame.sides[seat]

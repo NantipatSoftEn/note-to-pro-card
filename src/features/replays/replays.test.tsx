@@ -134,7 +134,7 @@ it('imports a file for the chosen side and opens it', async () => {
     .getByLabelText('ไฟล์ HAR')
     .upload(new File([sampleHar()], 'b.har', { type: 'application/json' }))
   await expect
-    .element(page.getByText(/พบกระดาน 8 จาก 9 จังหวะ/))
+    .element(page.getByText(/พบกระดาน 8 จังหวะ แต่ขาดไป 1/))
     .toBeInTheDocument()
   await page.getByRole('radio', { name: /Kaido/ }).click()
   await button('บันทึกรีเพลย์').click()
