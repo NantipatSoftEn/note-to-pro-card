@@ -1,5 +1,5 @@
 import { type Card } from '@/features/cards/data/card'
-import { DON_RAYS } from '@/features/lethal/data/don-art'
+import { DON_PICTURE } from '@/features/cards/data/picture'
 import {
   boardColor,
   type Box,
@@ -16,6 +16,7 @@ import {
   drawCard,
   type Font,
   INK,
+  loadImage,
   MUTED,
   pageFont,
   toPng,
@@ -76,30 +77,24 @@ function drawArrow(context: CanvasRenderingContext2D, from: Box, to: Box) {
   return { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
 }
 
-function drawDon(context: CanvasRenderingContext2D, don: ComboDon, font: Font) {
+function drawDon(
+  context: CanvasRenderingContext2D,
+  don: ComboDon,
+  picture: HTMLImageElement | null,
+  font: Font
+) {
   for (const spot of donSpots(don)) {
     context.save()
     context.translate(spot.x + spot.width / 2, spot.y + spot.height / 2)
     if (don.rested) context.rotate(Math.PI / 2)
-    // The card is drawn 50 by 70, as on the page.
-    const scale = Math.max(spot.width, spot.height) / 70
-    context.scale(scale, scale)
-    context.translate(-25, -35)
-    context.fillStyle = '#ffffff'
-    context.strokeStyle = '#d9a441'
-    context.lineWidth = 1.5
+    const width = Math.min(spot.width, spot.height)
+    const height = Math.max(spot.width, spot.height)
+    context.fillStyle = '#000000'
     context.beginPath()
-    context.roundRect(0.75, 0.75, 48.5, 68.5, 4)
+    context.roundRect(-width / 2, -height / 2, width, height, width * 0.06)
     context.fill()
-    context.stroke()
-    context.fillStyle = 'rgb(17 17 17 / 0.55)'
-    context.fill(new Path2D(DON_RAYS))
-    context.fillStyle = '#ffffff'
-    context.fillRect(3, 25, 44, 20)
-    context.fillStyle = '#111111'
-    context.font = `italic ${font(15, 700)}`
-    context.textAlign = 'center'
-    context.fillText('DON!!', 25, 40.5, 42)
+    if (picture)
+      context.drawImage(picture, -width / 2, -height / 2, width, height)
     context.restore()
   }
   const { x, y, width, height } = donBox(don)
@@ -225,7 +220,9 @@ export async function drawComboImage(
     return start && end ? [{ text, ...drawArrow(context, start, end) }] : []
   })
 
-  for (const don of dons) drawDon(context, don, font)
+  const donPicture =
+    dons.length > 0 ? await loadImage(DON_PICTURE).catch(() => null) : null
+  for (const don of dons) drawDon(context, don, donPicture, font)
 
   for (const note of notes) {
     context.fillStyle = boardColor(note.color).paper

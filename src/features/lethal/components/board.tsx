@@ -461,10 +461,7 @@ function Mat({ owner, ...board }: TableProps & { owner: Owner }) {
   )
   const donDeck = (
     <Well aria-hidden className='p-[calc(6*var(--u))]'>
-      <DonCard
-        back
-        className='h-[calc(var(--cf)*0.84)] w-auto rounded-[6px] shadow-md'
-      />
+      <DonCard className='h-[calc(var(--cf)*0.84)] w-auto rounded-[6px] shadow-md' />
     </Well>
   )
   const strip = Math.min(30, LIFE_ROOM / Math.max(side.life.length - 1, 1))

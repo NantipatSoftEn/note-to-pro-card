@@ -7,3 +7,6 @@ const BUCKET = '/storage/v1/object/public/card-pictures/'
 export function smallPicture(url: string | null | undefined): string | null {
   return url?.includes(BUCKET) ? url.replace(BUCKET, `${BUCKET}small/`) : null
 }
+
+/** The DON!! card, 365 by 510 with clear corners. It has no number. */
+export const DON_PICTURE = `${import.meta.env.VITE_SUPABASE_URL ?? ''}${BUCKET}DON.webp`
