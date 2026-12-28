@@ -14,7 +14,7 @@ type AuthenticatedLayoutProps = {
 export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
   // The card table needs the whole window. Its pages have their own way back.
   const hidesMenu = useLocation({
-    select: ({ pathname }) => pathname.startsWith('/lethal/'),
+    select: ({ pathname }) => /^\/(lethal|replays)\/./.test(pathname),
   })
   const defaultOpen = getCookie('sidebar_state') !== 'false'
   return (

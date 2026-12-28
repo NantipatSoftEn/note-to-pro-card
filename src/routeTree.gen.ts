@@ -27,6 +27,7 @@ import { Route as AuthenticatedVideosIndexRouteImport } from './routes/_authenti
 import { Route as AuthenticatedUsersIndexRouteImport } from './routes/_authenticated/users/index'
 import { Route as AuthenticatedTasksIndexRouteImport } from './routes/_authenticated/tasks/index'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
+import { Route as AuthenticatedReplaysIndexRouteImport } from './routes/_authenticated/replays/index'
 import { Route as AuthenticatedNotesIndexRouteImport } from './routes/_authenticated/notes/index'
 import { Route as AuthenticatedMembersIndexRouteImport } from './routes/_authenticated/members/index'
 import { Route as AuthenticatedLethalIndexRouteImport } from './routes/_authenticated/lethal/index'
@@ -41,6 +42,8 @@ import { Route as AuthenticatedSettingsNotificationsRouteImport } from './routes
 import { Route as AuthenticatedSettingsDisplayRouteImport } from './routes/_authenticated/settings/display'
 import { Route as AuthenticatedSettingsAppearanceRouteImport } from './routes/_authenticated/settings/appearance'
 import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
+import { Route as AuthenticatedReplaysSharedRouteImport } from './routes/_authenticated/replays/shared'
+import { Route as AuthenticatedReplaysReplayIdRouteImport } from './routes/_authenticated/replays/$replayId'
 import { Route as AuthenticatedLethalSharedRouteImport } from './routes/_authenticated/lethal/shared'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
 import { Route as AuthenticatedDecksSharedRouteImport } from './routes/_authenticated/decks/shared'
@@ -144,6 +147,12 @@ const AuthenticatedSettingsIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
   } as any)
+const AuthenticatedReplaysIndexRoute =
+  AuthenticatedReplaysIndexRouteImport.update({
+    id: '/replays/',
+    path: '/replays/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedNotesIndexRoute = AuthenticatedNotesIndexRouteImport.update({
   id: '/notes/',
   path: '/notes/',
@@ -222,6 +231,18 @@ const AuthenticatedSettingsAccountRoute =
     id: '/account',
     path: '/account',
     getParentRoute: () => AuthenticatedSettingsRouteRoute,
+  } as any)
+const AuthenticatedReplaysSharedRoute =
+  AuthenticatedReplaysSharedRouteImport.update({
+    id: '/replays/shared',
+    path: '/replays/shared',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedReplaysReplayIdRoute =
+  AuthenticatedReplaysReplayIdRouteImport.update({
+    id: '/replays/$replayId',
+    path: '/replays/$replayId',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedLethalSharedRoute =
   AuthenticatedLethalSharedRouteImport.update({
@@ -302,6 +323,8 @@ export interface FileRoutesByFullPath {
   '/decks/shared': typeof AuthenticatedDecksSharedRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/lethal/shared': typeof AuthenticatedLethalSharedRoute
+  '/replays/$replayId': typeof AuthenticatedReplaysReplayIdRoute
+  '/replays/shared': typeof AuthenticatedReplaysSharedRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/settings/display': typeof AuthenticatedSettingsDisplayRoute
@@ -316,6 +339,7 @@ export interface FileRoutesByFullPath {
   '/lethal/': typeof AuthenticatedLethalIndexRoute
   '/members/': typeof AuthenticatedMembersIndexRoute
   '/notes/': typeof AuthenticatedNotesIndexRoute
+  '/replays/': typeof AuthenticatedReplaysIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/tasks/': typeof AuthenticatedTasksIndexRoute
   '/users/': typeof AuthenticatedUsersIndexRoute
@@ -344,6 +368,8 @@ export interface FileRoutesByTo {
   '/decks/shared': typeof AuthenticatedDecksSharedRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/lethal/shared': typeof AuthenticatedLethalSharedRoute
+  '/replays/$replayId': typeof AuthenticatedReplaysReplayIdRoute
+  '/replays/shared': typeof AuthenticatedReplaysSharedRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/settings/display': typeof AuthenticatedSettingsDisplayRoute
@@ -358,6 +384,7 @@ export interface FileRoutesByTo {
   '/lethal': typeof AuthenticatedLethalIndexRoute
   '/members': typeof AuthenticatedMembersIndexRoute
   '/notes': typeof AuthenticatedNotesIndexRoute
+  '/replays': typeof AuthenticatedReplaysIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/tasks': typeof AuthenticatedTasksIndexRoute
   '/users': typeof AuthenticatedUsersIndexRoute
@@ -389,6 +416,8 @@ export interface FileRoutesById {
   '/_authenticated/decks/shared': typeof AuthenticatedDecksSharedRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/_authenticated/lethal/shared': typeof AuthenticatedLethalSharedRoute
+  '/_authenticated/replays/$replayId': typeof AuthenticatedReplaysReplayIdRoute
+  '/_authenticated/replays/shared': typeof AuthenticatedReplaysSharedRoute
   '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/_authenticated/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
   '/_authenticated/settings/display': typeof AuthenticatedSettingsDisplayRoute
@@ -403,6 +432,7 @@ export interface FileRoutesById {
   '/_authenticated/lethal/': typeof AuthenticatedLethalIndexRoute
   '/_authenticated/members/': typeof AuthenticatedMembersIndexRoute
   '/_authenticated/notes/': typeof AuthenticatedNotesIndexRoute
+  '/_authenticated/replays/': typeof AuthenticatedReplaysIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/tasks/': typeof AuthenticatedTasksIndexRoute
   '/_authenticated/users/': typeof AuthenticatedUsersIndexRoute
@@ -434,6 +464,8 @@ export interface FileRouteTypes {
     | '/decks/shared'
     | '/errors/$error'
     | '/lethal/shared'
+    | '/replays/$replayId'
+    | '/replays/shared'
     | '/settings/account'
     | '/settings/appearance'
     | '/settings/display'
@@ -448,6 +480,7 @@ export interface FileRouteTypes {
     | '/lethal/'
     | '/members/'
     | '/notes/'
+    | '/replays/'
     | '/settings/'
     | '/tasks/'
     | '/users/'
@@ -476,6 +509,8 @@ export interface FileRouteTypes {
     | '/decks/shared'
     | '/errors/$error'
     | '/lethal/shared'
+    | '/replays/$replayId'
+    | '/replays/shared'
     | '/settings/account'
     | '/settings/appearance'
     | '/settings/display'
@@ -490,6 +525,7 @@ export interface FileRouteTypes {
     | '/lethal'
     | '/members'
     | '/notes'
+    | '/replays'
     | '/settings'
     | '/tasks'
     | '/users'
@@ -520,6 +556,8 @@ export interface FileRouteTypes {
     | '/_authenticated/decks/shared'
     | '/_authenticated/errors/$error'
     | '/_authenticated/lethal/shared'
+    | '/_authenticated/replays/$replayId'
+    | '/_authenticated/replays/shared'
     | '/_authenticated/settings/account'
     | '/_authenticated/settings/appearance'
     | '/_authenticated/settings/display'
@@ -534,6 +572,7 @@ export interface FileRouteTypes {
     | '/_authenticated/lethal/'
     | '/_authenticated/members/'
     | '/_authenticated/notes/'
+    | '/_authenticated/replays/'
     | '/_authenticated/settings/'
     | '/_authenticated/tasks/'
     | '/_authenticated/users/'
@@ -689,6 +728,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsIndexRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
     }
+    '/_authenticated/replays/': {
+      id: '/_authenticated/replays/'
+      path: '/replays'
+      fullPath: '/replays/'
+      preLoaderRoute: typeof AuthenticatedReplaysIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/notes/': {
       id: '/_authenticated/notes/'
       path: '/notes'
@@ -786,6 +832,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/account'
       preLoaderRoute: typeof AuthenticatedSettingsAccountRouteImport
       parentRoute: typeof AuthenticatedSettingsRouteRoute
+    }
+    '/_authenticated/replays/shared': {
+      id: '/_authenticated/replays/shared'
+      path: '/replays/shared'
+      fullPath: '/replays/shared'
+      preLoaderRoute: typeof AuthenticatedReplaysSharedRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/replays/$replayId': {
+      id: '/_authenticated/replays/$replayId'
+      path: '/replays/$replayId'
+      fullPath: '/replays/$replayId'
+      preLoaderRoute: typeof AuthenticatedReplaysReplayIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/lethal/shared': {
       id: '/_authenticated/lethal/shared'
@@ -890,6 +950,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDecksSharedRoute: typeof AuthenticatedDecksSharedRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
   AuthenticatedLethalSharedRoute: typeof AuthenticatedLethalSharedRoute
+  AuthenticatedReplaysReplayIdRoute: typeof AuthenticatedReplaysReplayIdRoute
+  AuthenticatedReplaysSharedRoute: typeof AuthenticatedReplaysSharedRoute
   AuthenticatedAppsIndexRoute: typeof AuthenticatedAppsIndexRoute
   AuthenticatedArticlesIndexRoute: typeof AuthenticatedArticlesIndexRoute
   AuthenticatedCardsIndexRoute: typeof AuthenticatedCardsIndexRoute
@@ -900,6 +962,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLethalIndexRoute: typeof AuthenticatedLethalIndexRoute
   AuthenticatedMembersIndexRoute: typeof AuthenticatedMembersIndexRoute
   AuthenticatedNotesIndexRoute: typeof AuthenticatedNotesIndexRoute
+  AuthenticatedReplaysIndexRoute: typeof AuthenticatedReplaysIndexRoute
   AuthenticatedTasksIndexRoute: typeof AuthenticatedTasksIndexRoute
   AuthenticatedUsersIndexRoute: typeof AuthenticatedUsersIndexRoute
   AuthenticatedVideosIndexRoute: typeof AuthenticatedVideosIndexRoute
@@ -918,6 +981,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDecksSharedRoute: AuthenticatedDecksSharedRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
   AuthenticatedLethalSharedRoute: AuthenticatedLethalSharedRoute,
+  AuthenticatedReplaysReplayIdRoute: AuthenticatedReplaysReplayIdRoute,
+  AuthenticatedReplaysSharedRoute: AuthenticatedReplaysSharedRoute,
   AuthenticatedAppsIndexRoute: AuthenticatedAppsIndexRoute,
   AuthenticatedArticlesIndexRoute: AuthenticatedArticlesIndexRoute,
   AuthenticatedCardsIndexRoute: AuthenticatedCardsIndexRoute,
@@ -928,6 +993,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedLethalIndexRoute: AuthenticatedLethalIndexRoute,
   AuthenticatedMembersIndexRoute: AuthenticatedMembersIndexRoute,
   AuthenticatedNotesIndexRoute: AuthenticatedNotesIndexRoute,
+  AuthenticatedReplaysIndexRoute: AuthenticatedReplaysIndexRoute,
   AuthenticatedTasksIndexRoute: AuthenticatedTasksIndexRoute,
   AuthenticatedUsersIndexRoute: AuthenticatedUsersIndexRoute,
   AuthenticatedVideosIndexRoute: AuthenticatedVideosIndexRoute,
