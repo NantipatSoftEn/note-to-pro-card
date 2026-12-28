@@ -64,8 +64,9 @@ pnpm run dev
   `<card number>.webp` (600 px wide) per card, copied from optcgapi.com, and a copy
   360 px wide in `small/`. The pages show the small one to save bandwidth, and the
   saved deck and combo images use the large one. Upload both with a long
-  `cache-control`; a card without a small one shows the large one. A few cards that are not
-  there still link to oplaytcg.com, which refuses requests from the deployed site.
+  `cache-control`; a card without a small one shows the large one. `DON.webp` is the
+  DON!! card and `BACK.webp` the back of a card, shown wherever one is drawn. A few
+  cards that are not there still link to oplaytcg.com, which refuses requests from the deployed site.
   A user's own photo is shown instead when there is one, and a text card when there
   is no picture. This is an unofficial fan project and is not affiliated with
   Bandai or the ONE PIECE rights holders.

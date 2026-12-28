@@ -10,6 +10,7 @@ import {
   linkEnds,
   noteBox,
 } from '@/features/decks/data/combos'
+import { DonFace } from '@/features/lethal/components/mat-art'
 
 /** Width by height. */
 const RATIO = 16 / 10
@@ -124,9 +125,21 @@ export function BoardThumb({
           )
         })}
         {dons.map((don) => (
-          <g key={don.id} fill='#fff' stroke='#d9a441' strokeWidth={3}>
-            {donSpots(don).map((spot) => (
-              <rect key={spot.x} {...spot} rx={5} />
+          <g key={don.id}>
+            {donSpots(don).map(({ x, y, width, height }) => (
+              <g
+                key={x}
+                transform={
+                  don.rested
+                    ? `translate(${x + width} ${y}) rotate(90)`
+                    : `translate(${x} ${y})`
+                }
+              >
+                <DonFace
+                  width={Math.min(width, height)}
+                  height={Math.max(width, height)}
+                />
+              </g>
             ))}
           </g>
         ))}

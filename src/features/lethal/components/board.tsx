@@ -237,10 +237,13 @@ function PieceButton({
         >
           {card ? (
             <CardFace card={card} className='h-full rounded-none border-0' />
-          ) : (
+          ) : piece.cardId ? (
             <span className='grid h-full place-items-center bg-muted p-1 text-center text-[10px] wrap-anywhere text-muted-foreground'>
-              {piece.cardId || '?'}
+              {piece.cardId}
             </span>
+          ) : (
+            // Nobody knows this card, so it lies face down.
+            <CardBack />
           )}
         </span>
         {showsPower && (
@@ -461,10 +464,7 @@ function Mat({ owner, ...board }: TableProps & { owner: Owner }) {
   )
   const donDeck = (
     <Well aria-hidden className='p-[calc(6*var(--u))]'>
-      <DonCard
-        back
-        className='h-[calc(var(--cf)*0.84)] w-auto rounded-[6px] shadow-md'
-      />
+      <DonCard className='h-[calc(var(--cf)*0.84)] w-auto rounded-[6px] shadow-md' />
     </Well>
   )
   const strip = Math.min(30, LIFE_ROOM / Math.max(side.life.length - 1, 1))
