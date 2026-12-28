@@ -169,6 +169,7 @@ export function ReplayViewer({
         cards={cards}
         selected={selected}
         fighting={frame.fight}
+        motion={{ at: index, speed }}
         onPiece={(id) => {
           setWantsPlay(false)
           setSelected(id === selected ? null : id)

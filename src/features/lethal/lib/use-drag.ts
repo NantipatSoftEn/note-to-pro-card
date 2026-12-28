@@ -23,7 +23,7 @@ export type DragActions = {
   /** Names of the places that take it. None means that it stays put. */
   dropsOf: (source: string) => string[]
   onStart: () => void
-  onDrop: (source: string, drop: string) => void
+  onDrop: (source: string, drop: string, at: Drag['at']) => void
 }
 
 /** How far a mouse moves before a press becomes a drag. */
@@ -131,7 +131,7 @@ export function useDrag(actions: DragActions | undefined) {
       if (pointerId !== event.pointerId) return
       const drop = isDragging.current && dropAt(clientX, clientY, drops)
       end()
-      if (drop) actions.onDrop(source, drop)
+      if (drop) actions.onDrop(source, drop, { x: clientX, y: clientY })
     }
     const key = ({ key: name }: KeyboardEvent) => {
       if (name === 'Escape' && isDragging.current) end()

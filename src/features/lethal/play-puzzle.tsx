@@ -375,6 +375,7 @@ function Table({
         selected={selected}
         targets={targets}
         fighting={battle ? [battle.attacker, battle.target] : []}
+        motion={{ at: history.length }}
         onPiece={tapPiece}
         note={
           <p

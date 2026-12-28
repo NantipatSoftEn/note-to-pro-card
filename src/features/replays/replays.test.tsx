@@ -186,6 +186,38 @@ it('plays the game by itself and stops for a note', async () => {
   await expect.element(button('หยุด')).toBeInTheDocument()
 })
 
+it('moves the cards only on a step to the next moment', async () => {
+  // Slow enough that the copies are still on their way when we look.
+  await show(<OwnReplay id='r1' />)
+  await page.getByLabelText('ความเร็ว').selectOptions('0.5')
+  const layer = page.getByTestId('board-motion')
+  const copies = () => layer.element().children.length
+  await button('จังหวะถัดไป').click()
+  expect(copies()).toBe(0)
+  await button('จังหวะถัดไป').click()
+  expect(copies()).toBe(1)
+  await expect.poll(copies, { timeout: 3000 }).toBe(0)
+  await button('จังหวะก่อน').click()
+  expect(copies()).toBe(0)
+
+  // A copy that is on its way goes away with a jump.
+  await button('จังหวะถัดไป').click()
+  expect(copies()).toBe(1)
+  await button('ต้นเทิร์นก่อน').click()
+  expect(copies()).toBe(0)
+})
+
+it('shoots an arrow when a card attacks', async () => {
+  await show(<OwnReplay id='r1' />)
+  await page.getByLabelText('ความเร็ว').selectOptions('0.5')
+  const arrow = page.getByTestId('flying-arrow')
+  for (let i = 0; i < 3; i++) await button('จังหวะถัดไป').click()
+  expect(arrow.elements()).toHaveLength(0)
+  await button('จังหวะถัดไป').click()
+  await expect.element(arrow).toBeInTheDocument()
+  await expect.poll(() => arrow.elements().length, { timeout: 5000 }).toBe(0)
+})
+
 it('hides what the player could not see', async () => {
   await show(<OwnReplay id='r1' />)
   const hidden = button('Usopp มือคู่แข่ง')
