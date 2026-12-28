@@ -103,6 +103,11 @@ function show(element: ReactNode) {
       }),
       createRoute({
         getParentRoute: () => root,
+        path: '/replays',
+        component: () => <p>all replays</p>,
+      }),
+      createRoute({
+        getParentRoute: () => root,
         path: '/replays/$replayId',
         component: () => <p>opened</p>,
       }),
@@ -150,6 +155,14 @@ it('steps through the game and keeps a note for each turn', async () => {
     .element(page.getByLabelText('เลื่อนดูเกม'))
     .toHaveTextContent('เรา: ลงตัวละคร Zoro')
   await expect.element(button(/^Zoro ตัวละครฝั่งเรา/)).toBeInTheDocument()
+  // The list beside the board shows the card that was played.
+  await expect
+    .element(
+      page
+        .getByRole('region', { name: 'การเล่นในเทิร์นนี้' })
+        .getByRole('button', { name: 'เรา: ลงตัวละคร Zoro' })
+    )
+    .toHaveAttribute('aria-current', 'step')
 
   await page.getByLabelText('โน้ตเทิร์น 1').fill('ลงเร็วไป')
   await button('เทิร์นถัดไป').click()
@@ -216,6 +229,23 @@ it('shoots an arrow when a card attacks', async () => {
   await button('จังหวะถัดไป').click()
   await expect.element(arrow).toBeInTheDocument()
   await expect.poll(() => arrow.elements().length, { timeout: 5000 }).toBe(0)
+})
+
+it('puts the opponent at the bottom and leaves', async () => {
+  await show(<OwnReplay id='r1' />)
+  const top = (name: string) =>
+    page
+      .getByRole('region', { name, exact: true })
+      .element()
+      .getBoundingClientRect().top
+  await expect.element(button('สลับฝั่ง')).toBeInTheDocument()
+  expect(top('คู่แข่ง')).toBeLessThan(top('ฝั่งเรา'))
+  await button('สลับฝั่ง').click()
+  expect(top('คู่แข่ง')).toBeGreaterThan(top('ฝั่งเรา'))
+  await expect.element(button('Zoro มือฝั่งเรา')).toBeInTheDocument()
+
+  await page.getByRole('link', { name: 'ออกจากรีเพลย์' }).click()
+  await expect.element(page.getByText('all replays')).toBeInTheDocument()
 })
 
 it('hides what the player could not see', async () => {

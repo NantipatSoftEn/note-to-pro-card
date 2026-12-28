@@ -1,17 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ChevronFirst,
-  ChevronLast,
-  ChevronLeft,
-  ChevronRight,
-  ClipboardCopy,
-  Eye,
-  EyeOff,
-  Pause,
-  Play,
-} from 'lucide-react'
+import { ClipboardCopy, Eye, EyeOff } from 'lucide-react'
 import { toast } from 'sonner'
-import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
@@ -26,10 +15,12 @@ import {
   cardName,
   playedActions,
 } from '../data/action-text'
-import { holdOf, SPEEDS } from '../data/playback'
+import { holdOf } from '../data/playback'
 import { boardAt, type Notes, ownerOf, type Replay } from '../data/replay'
 import { replayPrompt } from '../data/replay-prompt'
 import { turnStats } from '../data/stats'
+import { PlayerBar } from './player-bar'
+import { TurnActions } from './turn-actions'
 import { TurnStatsTable } from './turn-stats'
 
 const who = { me: 'เรา', foe: 'คู่แข่ง' }
@@ -66,6 +57,7 @@ export function ReplayViewer({
   const [selected, setSelected] = useState<string | null>(null)
   const [wantsPlay, setWantsPlay] = useState(false)
   const [speed, setSpeed] = useState(1)
+  const [flipped, setFlipped] = useState(false)
   const last = frames.length - 1
   const isPlaying = wantsPlay && index < last
   const frame = frames[index]
@@ -164,17 +156,29 @@ export function ReplayViewer({
           </Button>
         </>
       )}
-      <Board
-        sides={sides}
-        cards={cards}
-        selected={selected}
-        fighting={frame.fight}
-        motion={{ at: index, speed }}
-        onPiece={(id) => {
-          setWantsPlay(false)
-          setSelected(id === selected ? null : id)
-        }}
-      />
+      {/* Leaves room for the player bar below the board. */}
+      <div className='space-y-3 [--board-room:11rem] xl:grid xl:grid-cols-[minmax(0,1fr)_17rem] xl:gap-3 xl:space-y-0'>
+        <Board
+          sides={sides}
+          cards={cards}
+          selected={selected}
+          fighting={frame.fight}
+          motion={{ at: index, speed }}
+          flipped={flipped}
+          onPiece={(id) => {
+            setWantsPlay(false)
+            setSelected(id === selected ? null : id)
+          }}
+        />
+        <TurnActions
+          replay={replay}
+          turn={turn}
+          played={played}
+          cards={cards}
+          isCurrent={(step) => frameOf(step) === index}
+          onStep={(step) => goTo(frameOf(step))}
+        />
+      </div>
       {place && (
         <FloatingPanel
           pieceId={place.piece.id}
@@ -190,106 +194,12 @@ export function ReplayViewer({
           />
         </FloatingPanel>
       )}
-      <section
-        aria-label='เลื่อนดูเกม'
-        className='sticky bottom-0 z-30 space-y-2 rounded-t-lg border bg-background p-3'
-      >
-        <p
-          aria-live={isPlaying ? 'off' : 'polite'}
-          className='min-h-5 text-sm wrap-anywhere'
-        >
-          <span className='font-semibold'>
-            เทิร์น {turn} ({who[ownerOf(replay, frame.turnPlayer)]})
-          </span>{' '}
-          {just
-            .map(
-              (action) =>
-                `${who[ownerOf(replay, action.player)]}: ${actionText(action, name)}`
-            )
-            .join(' · ')}
-        </p>
-        <div className='flex items-center gap-2'>
-          <input
-            type='range'
-            aria-label='จังหวะ'
-            aria-valuetext={`จังหวะ ${index + 1} จาก ${frames.length} เทิร์น ${turn}`}
-            className='min-w-0 flex-1 accent-foreground'
-            min={0}
-            max={last}
-            value={index}
-            onChange={(event) => goTo(Number(event.target.value))}
-          />
-          <span className='text-xs text-muted-foreground tabular-nums'>
-            {index + 1}/{frames.length}
-          </span>
-        </div>
-        <div className='grid grid-cols-[1fr_auto_1fr] items-center'>
-          <div className='col-start-2 flex items-center gap-1'>
-            <Button
-              size='icon'
-              variant='outline'
-              aria-label='ต้นเทิร์นก่อน'
-              disabled={index === 0}
-              onClick={previousTurn}
-            >
-              <ChevronFirst />
-            </Button>
-            <Button
-              size='icon'
-              variant='outline'
-              aria-label='จังหวะก่อน'
-              disabled={index === 0}
-              onClick={() => goTo(index - 1)}
-            >
-              <ChevronLeft />
-            </Button>
-            <Button
-              size='icon'
-              aria-label={isPlaying ? 'หยุด' : 'เล่น'}
-              onClick={togglePlay}
-            >
-              {isPlaying ? <Pause /> : <Play />}
-            </Button>
-            <Button
-              size='icon'
-              variant='outline'
-              aria-label='จังหวะถัดไป'
-              disabled={index === last}
-              onClick={() => goTo(index + 1)}
-            >
-              <ChevronRight />
-            </Button>
-            <Button
-              size='icon'
-              variant='outline'
-              aria-label='เทิร์นถัดไป'
-              disabled={index === last}
-              onClick={nextTurn}
-            >
-              <ChevronLast />
-            </Button>
-          </div>
-          <select
-            aria-label='ความเร็ว'
-            // Phones zoom in on a field with smaller letters.
-            className='h-9 justify-self-end rounded-md border bg-background px-2 text-base tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm'
-            value={speed}
-            onChange={(event) => setSpeed(Number(event.target.value))}
-          >
-            {SPEEDS.map((value) => (
-              <option key={value} value={value}>
-                {value}×
-              </option>
-            ))}
-          </select>
-        </div>
-      </section>
       <Tabs defaultValue='notes'>
         <TabsList>
-          <TabsTrigger value='notes'>โน้ตและการเล่น</TabsTrigger>
+          <TabsTrigger value='notes'>โน้ต</TabsTrigger>
           <TabsTrigger value='stats'>สถิติ</TabsTrigger>
         </TabsList>
-        <TabsContent value='notes' className='grid gap-4 md:grid-cols-2'>
+        <TabsContent value='notes' className='max-w-3xl'>
           <TurnNote
             key={turn}
             turn={turn}
@@ -298,27 +208,6 @@ export function ReplayViewer({
             // The next turn would take the field away.
             onWrite={() => setWantsPlay(false)}
           />
-          <section aria-label='การเล่นในเทิร์นนี้' className='space-y-2'>
-            <h2 className='font-semibold'>การเล่นในเทิร์น {turn}</h2>
-            <ol className='space-y-0.5 text-sm'>
-              {played.map(({ action, step }) => (
-                <li key={step}>
-                  <button
-                    type='button'
-                    aria-current={frameOf(step) === index ? 'step' : undefined}
-                    className={cn(
-                      'w-full rounded px-2 py-1 text-start wrap-anywhere outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
-                      frameOf(step) === index && 'bg-accent font-medium'
-                    )}
-                    onClick={() => goTo(frameOf(step))}
-                  >
-                    {who[ownerOf(replay, action.player)]}:{' '}
-                    {actionText(action, name)}
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </section>
         </TabsContent>
         <TabsContent value='stats'>
           <TurnStatsTable
@@ -328,6 +217,33 @@ export function ReplayViewer({
           />
         </TabsContent>
       </Tabs>
+      <PlayerBar
+        text={
+          <>
+            <span className='font-semibold'>
+              เทิร์น {turn} ({who[ownerOf(replay, frame.turnPlayer)]})
+            </span>{' '}
+            {just
+              .map(
+                (action) =>
+                  `${who[ownerOf(replay, action.player)]}: ${actionText(action, name)}`
+              )
+              .join(' · ')}
+          </>
+        }
+        index={index}
+        last={last}
+        turn={turn}
+        isPlaying={isPlaying}
+        speed={speed}
+        flipped={flipped}
+        onIndex={goTo}
+        onPreviousTurn={previousTurn}
+        onNextTurn={nextTurn}
+        onPlay={togglePlay}
+        onSpeed={setSpeed}
+        onFlip={() => setFlipped(!flipped)}
+      />
     </>
   )
 }

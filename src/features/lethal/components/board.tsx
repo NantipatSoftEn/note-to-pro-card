@@ -37,6 +37,8 @@ export type BoardProps = {
   drag?: DragActions
   /** When given, cards move and attacks show an arrow between two moments. */
   motion?: Motion
+  /** Puts the opponent at the bottom. */
+  flipped?: boolean
   /** Said beside our name. */
   hint?: ReactNode
   /** Said under the opponent's name. */
@@ -359,7 +361,7 @@ const LIFE_ROOM = 122
 function Mat({ owner, ...board }: TableProps & { owner: Owner }) {
   const { sides, cards, onSlot } = board
   const side = sides[owner]
-  const isFoe = owner === 'foe'
+  const isTop = owner === (board.flipped ? 'me' : 'foe')
   const leader = side.leader[0]
   const piece = (item: Piece, zone: Zone, className = SLOT) => (
     <PieceButton
@@ -427,7 +429,7 @@ function Mat({ owner, ...board }: TableProps & { owner: Owner }) {
       className={cn(
         charactersDrop.className,
         'w-full gap-[calc(19*var(--u))] px-[calc(12*var(--u))]',
-        isFoe && 'flex-row-reverse'
+        isTop && 'flex-row-reverse'
       )}
     >
       {side.characters.map((item) => piece(item, 'characters'))}
@@ -460,16 +462,16 @@ function Mat({ owner, ...board }: TableProps & { owner: Owner }) {
   )
   const costRow = (
     <div className='flex items-stretch gap-[calc(8*var(--u))]'>
-      {isFoe && trash}
+      {isTop && trash}
       <CostArea {...board} owner={owner} />
-      {!isFoe && trash}
+      {!isTop && trash}
     </div>
   )
   const middleRow = (
     <div
       className={cn(
         'flex items-center gap-[calc(8*var(--u))]',
-        isFoe ? 'ps-[8%]' : 'flex-row-reverse pe-[8%]'
+        isTop ? 'ps-[8%]' : 'flex-row-reverse pe-[8%]'
       )}
     >
       {deck}
@@ -538,8 +540,8 @@ function Mat({ owner, ...board }: TableProps & { owner: Owner }) {
   )
   const edge = (
     <div className='flex w-[calc(180*var(--u))] shrink-0 flex-col items-center justify-between gap-[calc(6*var(--u))]'>
-      {isFoe ? donDeck : life}
-      {isFoe ? life : donDeck}
+      {isTop ? donDeck : life}
+      {isTop ? life : donDeck}
     </div>
   )
   return (
@@ -550,15 +552,18 @@ function Mat({ owner, ...board }: TableProps & { owner: Owner }) {
         'flex w-[calc(948*var(--u))] gap-[calc(8*var(--u))] rounded-xl border p-[calc(4*var(--u))]',
         matDrop.className
       )}
-      style={matStyle(cards.get(leader?.cardId ?? '')?.colors ?? [], !isFoe)}
+      style={matStyle(
+        cards.get(leader?.cardId ?? '')?.colors ?? [],
+        owner === 'me'
+      )}
     >
-      {!isFoe && edge}
+      {!isTop && edge}
       <div className='flex min-w-0 flex-1 flex-col justify-between gap-[calc(4*var(--u))]'>
-        {isFoe ? costRow : characters}
+        {isTop ? costRow : characters}
         {middleRow}
-        {isFoe ? characters : costRow}
+        {isTop ? characters : costRow}
       </div>
-      {isFoe && edge}
+      {isTop && edge}
     </section>
   )
 }
@@ -660,7 +665,9 @@ const NO_DROPS: string[] = []
 
 /** The table: two playmats, the opponent's on top, with the hands beside. */
 export function Board(board: BoardProps) {
-  const { sides, cards, hint, note, onSlot, motion, children } = board
+  const { sides, cards, hint, note, onSlot, motion, flipped, children } = board
+  const [top, bottom]: Owner[] = flipped ? ['me', 'foe'] : ['foe', 'me']
+  const said = { me: hint, foe: undefined }
   const dropped = useRef<Dropped | null>(null)
   const { drag, rootProps } = useDrag(
     board.drag && {
@@ -690,27 +697,29 @@ export function Board(board: BoardProps) {
         drag && 'cursor-grabbing'
       )}
     >
-      <div className='relative grid justify-center justify-items-center gap-x-[calc(12*var(--u))] gap-y-2 [--cf:15.7cqw] [--u:calc(var(--cf)/150)] @3xl/table:grid-cols-[calc(345*var(--u))_auto_calc(345*var(--u))] @3xl/table:[--cf:min(8.9cqw,calc((100svh-6rem)/6.35))]'>
+      <div className='relative grid justify-center justify-items-center gap-x-[calc(12*var(--u))] gap-y-2 [--cf:15.7cqw] [--u:calc(var(--cf)/150)] @3xl/table:grid-cols-[calc(345*var(--u))_auto_calc(345*var(--u))] @3xl/table:[--cf:min(8.9cqw,calc((100svh-var(--board-room,6rem))/6.35))]'>
         <div className='flex max-w-full flex-wrap items-center gap-2 justify-self-start @3xl/table:flex-col @3xl/table:items-end @3xl/table:justify-self-end @3xl/table:text-end'>
-          <NameTag owner='foe' />
+          <NameTag owner={top}>{said[top]}</NameTag>
           {note}
         </div>
         <div className='w-full @3xl/table:col-start-3 @3xl/table:row-start-1'>
-          <Hand {...props} owner='foe' />
+          <Hand {...props} owner={top} />
         </div>
         <div className='@3xl/table:col-start-2 @3xl/table:row-start-1'>
-          <Mat {...props} owner='foe' />
+          <Mat {...props} owner={top} />
         </div>
         <div className='@3xl/table:col-start-2'>
-          <Mat {...props} owner='me' />
+          <Mat {...props} owner={bottom} />
         </div>
         <div className='flex w-full flex-col justify-between gap-2 @3xl/table:col-start-1 @3xl/table:row-start-2 @3xl/table:items-end'>
-          <NameTag owner='me'>{hint}</NameTag>
-          <Hand {...props} owner='me' />
+          <NameTag owner={bottom}>{said[bottom]}</NameTag>
+          <Hand {...props} owner={bottom} />
         </div>
         {children}
         {motion && (
           <BoardMotion
+            // Cards on their way would go to the wrong side.
+            key={String(flipped)}
             {...motion}
             sides={sides}
             fighting={board.fighting}
