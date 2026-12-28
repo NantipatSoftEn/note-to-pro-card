@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils'
-import { DON_PICTURE } from '@/features/cards/data/picture'
+import { BACK_PICTURE, DON_PICTURE } from '@/features/cards/data/picture'
 
-/** The back of a deck card. Drawn here, so it carries no one's artwork. */
+/** The back of a deck card, plain blue until its picture has loaded. */
 export function CardBack({ className }: { className?: string }) {
   return (
     <svg
@@ -9,26 +9,13 @@ export function CardBack({ className }: { className?: string }) {
       aria-hidden
       className={cn('block h-full w-full', className)}
     >
-      <rect width='63' height='88' rx='4' fill='#1d1f4b' />
-      <rect
-        x='3'
-        y='3'
-        width='57'
-        height='82'
-        rx='2.5'
-        fill='none'
-        stroke='#c9a44c'
-        strokeWidth='0.6'
+      <rect width='63' height='88' rx='3' fill='#1a1333' />
+      <image
+        href={BACK_PICTURE}
+        width='63'
+        height='88'
+        preserveAspectRatio='none'
       />
-      <g fill='none' stroke='#c9a44c' strokeWidth='0.8'>
-        <circle cx='31.5' cy='44' r='19' />
-        <circle cx='31.5' cy='44' r='13' strokeDasharray='1.5 1.5' />
-      </g>
-      <path
-        d='M31.5 21l4.5 18.5L54.5 44 36 48.5 31.5 67 27 48.5 8.5 44 27 39.500z'
-        fill='#c9a44c'
-      />
-      <path d='M31.5 34l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' fill='#1d1f4b' />
     </svg>
   )
 }

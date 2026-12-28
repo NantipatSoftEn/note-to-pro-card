@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom'
 import { CardFace } from '@/features/cards/components/card-face'
 import { type Card } from '@/features/cards/data/card'
 import { type Drag } from '../lib/use-drag'
-import { DonCard } from './mat-art'
+import { CardBack, DonCard } from './mat-art'
 
 /** What follows the pointer: an arrow for an attack, or the card itself. */
 export function DragLayer({
@@ -58,9 +58,7 @@ export function DragLayer({
       ) : card ? (
         <CardFace card={card} className='rounded-md' />
       ) : (
-        <span className='grid aspect-[63/88] place-items-center rounded-md border bg-muted text-lg'>
-          ?
-        </span>
+        <CardBack />
       )}
     </div>,
     document.body

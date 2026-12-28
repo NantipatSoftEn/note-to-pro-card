@@ -237,10 +237,13 @@ function PieceButton({
         >
           {card ? (
             <CardFace card={card} className='h-full rounded-none border-0' />
-          ) : (
+          ) : piece.cardId ? (
             <span className='grid h-full place-items-center bg-muted p-1 text-center text-[10px] wrap-anywhere text-muted-foreground'>
-              {piece.cardId || '?'}
+              {piece.cardId}
             </span>
+          ) : (
+            // Nobody knows this card, so it lies face down.
+            <CardBack />
           )}
         </span>
         {showsPower && (
