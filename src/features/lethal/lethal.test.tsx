@@ -124,6 +124,15 @@ it('sets up a puzzle, wins it, and keeps the moves as the answer', async () => {
   const zoro = inGame(/^Zoro ตัวละครฝั่งเรา/)
   await userEvent.dragAndDrop(inGame(/^DON!! ฝั่งเรา/), zoro)
   await expect.element(inGame(/^Zoro ตัวละครฝั่งเรา พลัง 6000/)).toBeVisible()
+  // Raised power is green, and power as printed is not.
+  await expect.element(zoro.getByText('6000')).toHaveClass('bg-green-700')
+  await expect
+    .element(
+      inGame(/^Luffy ลีดเดอร์ฝั่งเรา/)
+        .getByText('5000')
+        .last()
+    )
+    .not.toHaveClass('bg-green-700')
   await userEvent.dragAndDrop(zoro, inGame(/^Luffy ลีดเดอร์คู่แข่ง/))
   await userEvent.click(button('ให้คู่แข่งรับ'))
   await userEvent.click(button('ดูผลการตี'))

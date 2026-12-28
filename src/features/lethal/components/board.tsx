@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode } from 'react'
+import { type CSSProperties, type ReactNode, useRef } from 'react'
 import { Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { CardFace } from '@/features/cards/components/card-face'
@@ -16,6 +16,7 @@ import {
   dropName,
 } from '../data/puzzle'
 import { type DragActions, useDrag } from '../lib/use-drag'
+import { BoardMotion, type Dropped, type Motion } from './board-motion'
 import { DragLayer } from './drag-layer'
 import { CardBack, DonCard } from './mat-art'
 
@@ -34,6 +35,8 @@ export type BoardProps = {
   don?: Partial<Record<Owner, { active: boolean; onClick: () => void }>>
   /** What can be dragged. Places have the names that `dropName` gives. */
   drag?: DragActions
+  /** When given, cards move and attacks show an arrow between two moments. */
+  motion?: Motion
   /** Said beside our name. */
   hint?: ReactNode
   /** Said under the opponent's name. */
@@ -192,6 +195,9 @@ function PieceButton({
   const onField = FIELD.includes(zone)
   const rested = onField && piece.rested
   const showsPower = onField && zone !== 'stage'
+  const power = powerOf(piece, cards, owner)
+  // Nothing to compare with when the card is not in the catalog.
+  const printed = card?.power ?? power
   const isTarget = targets?.includes(piece.id)
   const isSelected = selected === piece.id
   // The mouse is still on the target when its battle opens beside it.
@@ -199,7 +205,7 @@ function PieceButton({
   const label = [
     pieceName(piece, cards),
     `${zoneLabel[zone]}${ownerLabel[owner]}`,
-    showsPower && `พลัง ${powerOf(piece, cards, owner)}`,
+    showsPower && `พลัง ${power}`,
     rested && 'นอนอยู่',
     isTarget && 'เป็นเป้าได้',
   ]
@@ -247,8 +253,15 @@ function PieceButton({
           )}
         </span>
         {showsPower && (
-          <span className={cn(COUNT, 'absolute bottom-0.5 z-10 px-1')}>
-            {powerOf(piece, cards, owner)}
+          <span
+            className={cn(
+              COUNT,
+              'absolute bottom-0.5 z-10 px-1',
+              power > printed && 'bg-green-700',
+              power < printed && 'bg-red-700'
+            )}
+          >
+            {power}
           </span>
         )}
         {piece.don > 0 && (
@@ -283,7 +296,10 @@ function CostArea({
   const label = `DON!! ${ownerLabel[owner]} พร้อมใช้ ${side.don} นอน ${side.restedDon}`
   const content = (
     <>
-      <span className='flex h-[calc(84*var(--u))] max-w-full min-w-0 justify-center'>
+      <span
+        data-spot={`${owner}-cost`}
+        className='flex h-[calc(84*var(--u))] max-w-full min-w-0 justify-center'
+      >
         {Array.from({ length: side.don + side.restedDon }, (_, i) => (
           <span
             key={i}
@@ -428,7 +444,7 @@ function Mat({ owner, ...board }: TableProps & { owner: Owner }) {
   )
   const deck = (
     <Well aria-hidden>
-      <div className={cn('relative', SLOT)}>
+      <div data-spot={`${owner}-deck`} className={cn('relative', SLOT)}>
         {[6, 4, 2].map((offset) => (
           <div
             key={offset}
@@ -463,7 +479,11 @@ function Mat({ owner, ...board }: TableProps & { owner: Owner }) {
     </div>
   )
   const donDeck = (
-    <Well aria-hidden className='p-[calc(6*var(--u))]'>
+    <Well
+      aria-hidden
+      data-spot={`${owner}-don-deck`}
+      className='p-[calc(6*var(--u))]'
+    >
       <DonCard className='h-[calc(var(--cf)*0.84)] w-auto rounded-[6px] shadow-md' />
     </Well>
   )
@@ -640,8 +660,17 @@ const NO_DROPS: string[] = []
 
 /** The table: two playmats, the opponent's on top, with the hands beside. */
 export function Board(board: BoardProps) {
-  const { sides, cards, hint, note, onSlot, children } = board
-  const { drag, rootProps } = useDrag(board.drag)
+  const { sides, cards, hint, note, onSlot, motion, children } = board
+  const dropped = useRef<Dropped | null>(null)
+  const { drag, rootProps } = useDrag(
+    board.drag && {
+      ...board.drag,
+      onDrop: (source, drop, at) => {
+        dropped.current = { source, at }
+        board.drag?.onDrop(source, drop, at)
+      },
+    }
+  )
   const dragged = drag ? findPiece(sides, drag.source) : undefined
   // In play, a card on the field stays there and points at its target.
   const isAttack =
@@ -680,6 +709,14 @@ export function Board(board: BoardProps) {
           <Hand {...props} owner='me' />
         </div>
         {children}
+        {motion && (
+          <BoardMotion
+            {...motion}
+            sides={sides}
+            fighting={board.fighting}
+            dropped={dropped}
+          />
+        )}
       </div>
       {drag && (
         <DragLayer
