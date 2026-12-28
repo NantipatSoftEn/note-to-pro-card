@@ -1,0 +1,191 @@
+import { type ReactNode } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router'
+import '@/styles/index.css'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { render } from 'vitest-browser-react'
+import { page, userEvent } from 'vitest/browser'
+import { type CatalogRow } from '@/features/cards/data/card'
+import { fetchCatalog, fetchEffects } from '@/features/cards/data/card-api'
+import { Replays } from '.'
+import { readHar } from './data/read-har'
+import { sampleHar } from './data/sample'
+import {
+  fetchReplay,
+  fetchReplays,
+  saveNotes,
+  saveReplay,
+  setShared,
+} from './replays-api'
+import { OwnReplay } from './view-replay'
+
+vi.mock('@/features/cards/components/page-header', async (original) => ({
+  ...(await original<object>()),
+  PageHeader: () => null,
+}))
+vi.mock(import('@/features/cards/data/card-api'), async (original) => ({
+  ...(await original()),
+  fetchCatalog: vi.fn(),
+  fetchEffects: vi.fn(),
+}))
+vi.mock(import('./replays-api'), async (original) => ({
+  ...(await original()),
+  fetchReplays: vi.fn(),
+  fetchReplay: vi.fn(),
+  saveReplay: vi.fn(),
+  saveNotes: vi.fn(),
+  setShared: vi.fn(),
+}))
+
+const row = (id: string, part: Partial<CatalogRow>): CatalogRow => ({
+  id,
+  name: id,
+  type: 'Character',
+  colors: ['Red'],
+  cost: 3,
+  power: 5000,
+  counter: 1000,
+  life: null,
+  attribute: '',
+  traits: '',
+  rarity: 'C',
+  set_id: 'XX01',
+  set_name: '',
+  image_url: null,
+  image_full_url: null,
+  release_date: null,
+  ...part,
+})
+const summary = {
+  id: 'r1',
+  my_leader: 'XX01-001',
+  foe_leader: 'XX01-004',
+  foe_name: 'Rival',
+  won: false,
+  turns: 2,
+  created_at: '2026-12-28T00:00:00Z',
+}
+
+beforeEach(async () => {
+  vi.clearAllMocks()
+  await page.viewport(1400, 1000)
+  vi.mocked(fetchCatalog).mockResolvedValue([
+    row('XX01-001', { name: 'Luffy', type: 'Leader', counter: null }),
+    row('XX01-002', { name: 'Zoro' }),
+    row('XX01-003', { name: 'Usopp', counter: 2000 }),
+    row('XX01-004', { name: 'Kaido', type: 'Leader', counter: null }),
+  ])
+  vi.mocked(fetchEffects).mockResolvedValue({})
+  vi.mocked(fetchReplays).mockResolvedValue([summary])
+  vi.mocked(fetchReplay).mockResolvedValue({
+    ...summary,
+    data: readHar(sampleHar()).replay,
+    notes: {},
+    share_token: null,
+  })
+  vi.mocked(saveNotes).mockResolvedValue()
+})
+
+function show(element: ReactNode) {
+  const root = createRootRoute()
+  const router = createRouter({
+    routeTree: root.addChildren([
+      createRoute({
+        getParentRoute: () => root,
+        path: '/',
+        component: () => element,
+      }),
+      createRoute({
+        getParentRoute: () => root,
+        path: '/replays/$replayId',
+        component: () => <p>opened</p>,
+      }),
+    ]),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      {/* The site's own routes are registered, not these. */}
+      <RouterProvider router={router as never} />
+    </QueryClientProvider>
+  )
+}
+const button = (name: string | RegExp) =>
+  page.getByRole('button', { name, exact: true })
+
+it('imports a file for the chosen side and opens it', async () => {
+  vi.mocked(saveReplay).mockResolvedValue('new')
+  await show(<Replays />)
+  await expect.element(page.getByText(/เจอ Rival/)).toBeInTheDocument()
+  await button('นำเข้ารีเพลย์').click()
+  await page
+    .getByLabelText('ไฟล์ HAR')
+    .upload(new File(['no'], 'a.har', { type: 'application/json' }))
+  await expect
+    .element(page.getByRole('alert'))
+    .toHaveTextContent('ไม่ใช่ไฟล์ HAR')
+  await page
+    .getByLabelText('ไฟล์ HAR')
+    .upload(new File([sampleHar()], 'b.har', { type: 'application/json' }))
+  await expect
+    .element(page.getByText(/พบกระดาน 8 จังหวะ แต่ขาดไป 1/))
+    .toBeInTheDocument()
+  await page.getByRole('radio', { name: /Kaido/ }).click()
+  await button('บันทึกรีเพลย์').click()
+  await expect.element(page.getByText('opened')).toBeInTheDocument()
+  expect(vi.mocked(saveReplay).mock.calls[0][1]).toBe(1)
+})
+
+it('steps through the game and keeps a note for each turn', async () => {
+  await show(<OwnReplay id='r1' />)
+  await button('จังหวะถัดไป').click()
+  await button('จังหวะถัดไป').click()
+  await expect
+    .element(page.getByLabelText('เลื่อนดูเกม'))
+    .toHaveTextContent('เรา: ลงตัวละคร Zoro')
+  await expect.element(button(/^Zoro ตัวละครฝั่งเรา/)).toBeInTheDocument()
+
+  await page.getByLabelText('โน้ตเทิร์น 1').fill('ลงเร็วไป')
+  await button('เทิร์นถัดไป').click()
+  await expect.element(page.getByLabelText('โน้ตเทิร์น 2')).toHaveValue('')
+  expect(saveNotes).toHaveBeenCalledExactlyOnceWith('r1', { 1: 'ลงเร็วไป' })
+
+  await userEvent.keyboard('{ArrowLeft}')
+  await expect
+    .element(page.getByLabelText('โน้ตเทิร์น 1'))
+    .toHaveValue('ลงเร็วไป')
+
+  await page.getByRole('tab', { name: 'สถิติ' }).click()
+  await expect
+    .element(page.getByRole('cell', { name: '+2000' }))
+    .toBeInTheDocument()
+})
+
+it('hides what the player could not see', async () => {
+  await show(<OwnReplay id='r1' />)
+  const hidden = button('Usopp มือคู่แข่ง')
+  await expect.element(hidden).toBeInTheDocument()
+  await button('ปิดมือคู่แข่งและไลฟ์').click()
+  await expect.element(hidden).not.toBeInTheDocument()
+  await expect.element(button('Zoro มือฝั่งเรา')).toBeInTheDocument()
+})
+
+it('makes a link and stops it', async () => {
+  vi.mocked(setShared)
+    .mockResolvedValueOnce('a-b-c-d-e')
+    .mockResolvedValueOnce(null)
+  await show(<OwnReplay id='r1' />)
+  await button('แชร์').click()
+  await button('สร้างลิงก์').click()
+  await expect
+    .element(page.getByLabelText('ลิงก์รีเพลย์'))
+    .toHaveValue(`${window.location.origin}/replays/shared?token=a-b-c-d-e`)
+  await button('หยุดแชร์').click()
+  await expect.element(button('สร้างลิงก์')).toBeInTheDocument()
+})

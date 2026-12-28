@@ -1,0 +1,142 @@
+import { type ReactNode } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { getRouteApi, Link } from '@tanstack/react-router'
+import { ChevronLeft } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Main } from '@/components/layout/main'
+import { CardDataStatus } from '@/features/cards/components/page-header'
+import { useCards } from '@/features/cards/data/use-cards'
+import { ReplayViewer } from './components/replay-viewer'
+import { ShareReplay } from './components/share-replay'
+import { cardName } from './data/action-text'
+import { type Notes } from './data/replay'
+import {
+  fetchReplay,
+  fetchSharedReplay,
+  type FullReplayRow,
+  replayKey,
+  REPLAYS_KEY,
+  saveNotes,
+  type SharedReplayRow,
+} from './replays-api'
+
+const ownRoute = getRouteApi('/_authenticated/replays/$replayId')
+const sharedRoute = getRouteApi('/_authenticated/replays/shared')
+
+/** A replay of the user, with notes that they can change. */
+export function ViewReplay() {
+  const { replayId } = ownRoute.useParams()
+  return <OwnReplay key={replayId} id={replayId} />
+}
+
+export function OwnReplay({ id }: { id: string }) {
+  const query = useQuery({
+    queryKey: replayKey(id),
+    queryFn: () => fetchReplay(id),
+    // Reading it again could undo a note that is still on its way.
+    staleTime: Infinity,
+  })
+  const queryClient = useQueryClient()
+  const save = useMutation({
+    // One after the other, so that an older note never lands last.
+    scope: { id: `replay-notes-${id}` },
+    mutationFn: (notes: Notes) => saveNotes(id, notes),
+    onError: () =>
+      toast.error('บันทึกโน้ตไม่สำเร็จ แก้โน้ตแล้วออกจากช่องเพื่อลองใหม่'),
+  })
+  return (
+    <ReplayPage
+      query={query}
+      actions={
+        query.data && <ShareReplay id={id} token={query.data.share_token} />
+      }
+      onNotes={(notes) => {
+        queryClient.setQueryData<FullReplayRow | null>(
+          replayKey(id),
+          (row) => row && { ...row, notes }
+        )
+        save.mutate(notes)
+      }}
+    />
+  )
+}
+
+/** A replay of another member, opened from a link. */
+export function SharedReplay() {
+  const { token = '' } = sharedRoute.useSearch()
+  const query = useQuery({
+    queryKey: [...REPLAYS_KEY, 'shared', token],
+    queryFn: () => fetchSharedReplay(token),
+    staleTime: Infinity,
+  })
+  return <ReplayPage query={query} />
+}
+
+function ReplayPage({
+  query,
+  actions,
+  onNotes,
+}: {
+  query: {
+    data: SharedReplayRow | null | undefined
+    isPending: boolean
+    isError: boolean
+    refetch: () => unknown
+  }
+  actions?: ReactNode
+  onNotes?: (notes: Notes) => void
+}) {
+  const cardData = useCards()
+  const row = query.data
+  const name = cardName(cardData.byId)
+  const heading = (buttons?: ReactNode) => (
+    <div className='flex flex-wrap items-center gap-2'>
+      <Button asChild size='icon' variant='ghost'>
+        <Link to='/replays' aria-label='รีเพลย์ทั้งหมด'>
+          <ChevronLeft />
+        </Link>
+      </Button>
+      <h1 className='min-w-48 flex-1 leading-tight font-bold wrap-anywhere'>
+        {row ? `${name(row.my_leader)} เจอ ${name(row.foe_leader)}` : 'รีเพลย์'}
+        {row && row.won !== null && (row.won ? ' · ชนะ' : ' · แพ้')}
+      </h1>
+      {buttons}
+      {actions}
+    </div>
+  )
+  const isReady = row && !cardData.isLoading
+  return (
+    <Main fluid className='space-y-3 py-3'>
+      {!isReady && heading()}
+      <CardDataStatus {...cardData} />
+      {query.isPending && (
+        <p role='status' className='text-sm text-muted-foreground'>
+          กำลังโหลดรีเพลย์
+        </p>
+      )}
+      {query.isError && (
+        <div role='alert' className='flex items-center gap-3 text-sm'>
+          โหลดรีเพลย์ไม่สำเร็จ
+          <Button
+            size='sm'
+            variant='outline'
+            onClick={() => void query.refetch()}
+          >
+            ลองใหม่
+          </Button>
+        </div>
+      )}
+      {row === null && <p>ไม่พบรีเพลย์นี้ อาจถูกลบหรือหยุดแชร์แล้ว</p>}
+      {isReady && (
+        <ReplayViewer
+          replay={row.data}
+          notes={row.notes}
+          cards={cardData.byId}
+          heading={heading}
+          onNotes={onNotes}
+        />
+      )}
+    </Main>
+  )
+}

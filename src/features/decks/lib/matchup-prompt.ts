@@ -22,7 +22,11 @@ function cardText(id: string, card: Card | undefined): string {
   return `${id} ${card.name} | ${facts.join(' | ')}\n  ${effect}`
 }
 
-function deckText(title: string, deck: Deck, byId: Map<string, Card>): string {
+export function deckText(
+  title: string,
+  deck: Pick<Deck, 'name' | 'leaderId' | 'cards'>,
+  byId: Map<string, Card>
+): string {
   const { leaderId } = deck
   return [
     `## ${title}: ${deck.name} (${deckSize(deck)} ใบ)`,

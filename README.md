@@ -8,6 +8,8 @@
 - **เด็ค** แท็บเด็คทุกคนที่สมาชิกช่วยกันแก้ และแท็บเด็คส่วนตัว จัดเด็ค 50 ใบ ตรวจสี จำนวน และรายการแบน ดูสถิติ และแชร์เป็นลิงก์
   รูป หรือรายการข้อความ
 - **ฝึกปิดเกม** จัดสถานการณ์แล้วลองตีให้ชนะในเทิร์นเดียว ระบบเล่นฝั่งตั้งรับให้
+- **รีเพลย์** นำเข้าเกมจาก oplaytcg.com มาดูทีละจังหวะ จดโน้ตแต่ละเทิร์น ดูสถิติ
+  และคัดลอกทั้งเกมไปถาม AI
 - **บทความ** ไกด์เด็คภาษาไทย แบ่งเป็นบท เจ้าของเว็บเขียน แก้ และนำเข้าจากไฟล์ Markdown ในเว็บได้
 - **วิดีโอ** คลิป YouTube ที่สมาชิกช่วยกันเก็บ พร้อมภาพปก โน้ต และแท็ก
 
@@ -42,6 +44,11 @@ pnpm run dev
 - The lethal page (`src/features/lethal`) runs the core battle rules and plays the
   defender. Card effects other than keywords and simple power counters are carried
   out by the player with buttons.
+- Replays (`src/features/replays`) are read in the browser from a HAR file that the
+  member saves in Chrome while the replay plays on oplaytcg.com. The site never calls
+  oplaytcg.com for them. Only the game goes to `cards.replays`: both decks, the
+  actions, and the board of each step. The sign-in data in the file is dropped. Other
+  members open a shared replay through the function `cards.shared_replay`.
 - Articles (`src/features/articles`) are Markdown in `cards.articles` and
   `cards.article_chapters`, not in the repository. A picture whose address is a card
   number, such as `![4](OP09-093)`, shows that card.

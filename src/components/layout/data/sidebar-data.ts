@@ -1,5 +1,6 @@
 import {
   BookOpenText,
+  History,
   Layers,
   NotebookPen,
   Palette,
@@ -22,6 +23,7 @@ const sidebarData: SidebarData = {
         { title: 'เด็ค', url: '/decks', icon: Layers },
         { title: 'รายการคอมโบ', url: '/combos', icon: Workflow },
         { title: 'ฝึกปิดเกม', url: '/lethal', icon: Swords },
+        { title: 'รีเพลย์', url: '/replays', icon: History },
         { title: 'บทความ', url: '/articles', icon: BookOpenText },
         { title: 'วิดีโอ', url: '/videos', icon: SquarePlay },
       ],
