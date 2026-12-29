@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ZONES } from '@/features/lethal/data/puzzle'
+import { type ChoiceView, readChoice } from './choice'
 import {
   type Action,
   type Frame,
@@ -64,7 +65,8 @@ const instanceSchema = z.object({
 const stateSchema = z.object({
   t: z.literal('state'),
   reqId: z.number(),
-  view: z.object({
+  // The questions to the players lie beside these, under many names.
+  view: z.looseObject({
     turnPlayer: seatSchema,
     turnNumber: z.number().int(),
     players: z.object({ 0: playerSchema, 1: playerSchema }),
@@ -195,7 +197,8 @@ function readOutcome(
 function readActions(
   intents: Intent[],
   outcomes: Outcomes,
-  codeOf: (id: string, step: number) => string
+  codeOf: (id: string, step: number) => string,
+  viewAt: (step: number) => ChoiceView | undefined
 ) {
   let turn = 1
   let fight: [string, string] | undefined
@@ -216,6 +219,10 @@ function readActions(
     const cards = hasTarget ? names.filter((id) => id !== target) : names
     if (cards.length) action.cards = cards.map((id) => codeOf(id, step))
     if (hasTarget) action.target = codeOf(target, step)
+    const choice = readChoice(intent, names, viewAt(step), (id) =>
+      codeOf(id, step)
+    )
+    if (choice) action.choice = choice
     const answer = [intent.goFirst, intent.keep, intent.pay, intent.activate]
     const yes = answer.find((value) => typeof value === 'boolean')
     if (typeof yes === 'boolean') action.yes = yes
@@ -253,7 +260,12 @@ function build({ start: { record }, states, outcomes }: Socket): Replay {
       .sort((a, b) => Math.abs(a - step) - Math.abs(b - step))[0]
     return states.get(nearest)?.view.instances[id].code ?? ''
   }
-  const { actions, fights } = readActions(record.intents, outcomes, codeOf)
+  const { actions, fights } = readActions(
+    record.intents,
+    outcomes,
+    codeOf,
+    (step) => states.get(step)?.view
+  )
 
   const frames = steps.map((step): Frame => {
     const { view, offers } = states.get(step) as State

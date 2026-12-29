@@ -231,6 +231,48 @@ it('shoots an arrow when a card attacks', async () => {
   await expect.poll(() => arrow.elements().length, { timeout: 5000 }).toBe(0)
 })
 
+it('shows what could be picked and hides what we could not see', async () => {
+  const { replay } = readHar(sampleHar())
+  // The opponent picks one of two cards of their deck in our turn.
+  replay.actions[1] = {
+    player: 1,
+    turn: 1,
+    type: 'resolveDeckLook',
+    cards: ['XX01-003'],
+    choice: {
+      from: 'deck',
+      cards: ['XX01-002', 'XX01-003'],
+      picked: [1],
+      source: 'XX01-004',
+    },
+  }
+  vi.mocked(fetchReplay).mockResolvedValue({
+    ...summary,
+    data: replay,
+    notes: {},
+    share_token: null,
+  })
+  await show(<OwnReplay id='r1' />)
+  const popup = page.getByRole('region', { name: 'การ์ดที่เลือก' })
+  await button('จังหวะถัดไป').click()
+  expect(popup.elements()).toHaveLength(0)
+  await button('จังหวะถัดไป').click()
+  await expect.element(popup).toHaveTextContent('เทิร์นของเรา')
+  await expect.element(popup).toHaveTextContent('คู่แข่งเลือกการ์ดจากเด็ค 1 ใบ')
+  await expect.element(popup).toHaveTextContent('เอฟเฟกต์ของ Kaido')
+  const options = popup.getByRole('listitem')
+  await expect.element(options.nth(0)).toHaveTextContent('Zoro')
+  await expect.element(options.nth(1)).toHaveTextContent('Usopp ถูกเลือก')
+  await button('ปิดมือคู่แข่งและไลฟ์').click()
+  await expect.element(options.nth(0)).toHaveTextContent('การ์ดคว่ำ')
+
+  await button('ปิดการ์ดที่เลือก').click()
+  expect(popup.elements()).toHaveLength(0)
+  await button('จังหวะก่อน').click()
+  await button('จังหวะถัดไป').click()
+  await expect.element(popup).toBeInTheDocument()
+})
+
 it('puts the opponent at the bottom and leaves', async () => {
   await show(<OwnReplay id='r1' />)
   const top = (name: string) =>
