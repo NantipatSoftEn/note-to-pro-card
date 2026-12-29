@@ -51,8 +51,8 @@ export function ShareReplay({
         <DialogHeader>
           <DialogTitle>แชร์รีเพลย์</DialogTitle>
           <DialogDescription>
-            สมาชิกที่มีลิงก์ดูเกมและโน้ตของคุณได้ แต่แก้ไม่ได้
-            และไม่เห็นชื่อคู่แข่ง
+            สมาชิกที่มีลิงก์ดูเกม โน้ต ชื่อผู้เล่นทั้งสอง และเลขแมตช์ได้
+            แต่แก้ไม่ได้
           </DialogDescription>
         </DialogHeader>
         {token ? (

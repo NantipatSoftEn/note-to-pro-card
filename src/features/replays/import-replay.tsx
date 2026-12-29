@@ -6,14 +6,16 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { type Cards } from '@/features/lethal/data/card-rules'
+import { MatchId } from './components/match-id'
+import { NameFields } from './components/player-names'
 import { cardName } from './data/action-text'
 import { type ImportedReplay, readHar, ReplayFileError } from './data/read-har'
-import { type Seat } from './data/replay'
+import { otherSeat, type Seat } from './data/replay'
 import { REPLAYS_KEY, saveReplay } from './replays-api'
 
 const STEPS = [
   'เปิดหน้ารีเพลย์ใน oplaytcg.com ด้วย Chrome บนคอม กด F12 แล้วเลือกแท็บ Network',
-  'รีเฟรชหน้า แล้วกดเล่นรีเพลย์จนจบเกม โดยเปิดหน้าต่างนั้นค้างไว้',
+  'เลือกตัวกรอง All เพื่อให้ไฟล์มีชื่อผู้เล่น รีเฟรชหน้า แล้วกดเล่นรีเพลย์จนจบเกม โดยเปิดหน้าต่างนั้นค้างไว้',
   'กดลูกศรชี้ลงบนแถบของแท็บ Network แล้วเลือกแบบ sanitized เพื่อบันทึกไฟล์ .har',
   'ลากไฟล์มาวางในกรอบด้านล่าง',
 ]
@@ -110,7 +112,8 @@ export function ImportReplay({
             พบกระดาน {found} จังหวะ{' '}
             {game.missing > 0
               ? `แต่ขาดไป ${game.missing} จังหวะ ถ้าอยากได้ครบให้กดเล่นจนจบแล้วบันทึกไฟล์ใหม่`
-              : 'ครบทั้งเกม'}
+              : 'ครบทั้งเกม'}{' '}
+            · แมตช์ <MatchId id={game.matchId} />
           </p>
           <RadioGroup
             aria-label='ฝั่งของคุณ'
@@ -129,6 +132,15 @@ export function ImportReplay({
               )
             })}
           </RadioGroup>
+          <NameFields
+            names={{ me: game.names[seat], foe: game.names[otherSeat(seat)] }}
+            onNames={({ me, foe }) =>
+              setGame({ ...game, names: seat === 0 ? [me, foe] : [foe, me] })
+            }
+          />
+          <p className='text-xs text-muted-foreground'>
+            เว้นชื่อว่างไว้ได้ แล้วเติมทีหลังในหน้ารีเพลย์
+          </p>
           <Button
             className='w-full'
             disabled={save.isPending}

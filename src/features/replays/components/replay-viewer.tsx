@@ -19,6 +19,7 @@ import { holdOf } from '../data/playback'
 import { boardAt, type Notes, ownerOf, type Replay } from '../data/replay'
 import { replayPrompt } from '../data/replay-prompt'
 import { turnStats } from '../data/stats'
+import { type Names } from '../replays-api'
 import { ChoicePopup } from './choice-popup'
 import { PlayerBar } from './player-bar'
 import { TurnActions } from './turn-actions'
@@ -39,15 +40,17 @@ const usesSpace = (target: EventTarget | null) =>
 /** A game on the board, one moment at a time or played like a film. */
 export function ReplayViewer({
   replay,
+  names,
   notes,
   cards,
   heading,
   onNotes,
 }: {
   replay: Replay
+  names: Names
   notes: Notes
   cards: Cards
-  /** The line above the board, given the buttons that belong to the game. */
+  /** Who plays, given the buttons that belong to the game. */
   heading: (buttons: ReactNode) => ReactNode
   /** Missing when the notes are someone else's. */
   onNotes?: (notes: Notes) => void
@@ -141,47 +144,57 @@ export function ReplayViewer({
 
   return (
     <>
-      {heading(
-        <>
-          <Button
-            size='sm'
-            variant='outline'
-            aria-pressed={!showsHidden}
-            onClick={() => setShowsHidden(!showsHidden)}
-          >
-            {showsHidden ? <EyeOff /> : <Eye />}
-            {showsHidden ? 'ปิดมือคู่แข่งและไลฟ์' : 'เปิดมือคู่แข่งและไลฟ์'}
-          </Button>
-          <Button size='sm' variant='outline' onClick={() => void copyPrompt()}>
-            <ClipboardCopy /> คัดลอกให้ AI
-          </Button>
-        </>
-      )}
-      {/* Leaves room for the player bar below the board. */}
-      <div className='space-y-3 [--board-room:11rem] xl:grid xl:grid-cols-[minmax(0,1fr)_17rem] xl:gap-3 xl:space-y-0'>
-        <Board
-          sides={sides}
-          cards={cards}
-          selected={selected}
-          fighting={frame.fight}
-          motion={{ at: index, speed }}
-          flipped={flipped}
-          onPiece={(id) => {
-            setWantsPlay(false)
-            setSelected(id === selected ? null : id)
-          }}
-        >
-          <ChoicePopup
-            // Open again at each moment.
-            key={index}
-            replay={replay}
-            actions={just}
-            turn={turn}
-            turnOwner={ownerOf(replay, frame.turnPlayer)}
+      {/* Leaves room for the player bar below the board. On wide screens the
+          heading goes beside the board, and thinner hands let it grow. */}
+      <div className='space-y-3 [--board-room:11rem] xl:grid xl:grid-cols-[minmax(0,1fr)_17rem] xl:grid-rows-[auto_minmax(0,1fr)] xl:gap-3 xl:space-y-0 xl:[--board-card:9.7cqw] xl:[--board-hands:280] xl:[--board-room:7rem]'>
+        <div className='xl:col-start-2'>
+          {heading(
+            <>
+              <Button
+                size='sm'
+                variant='outline'
+                aria-pressed={!showsHidden}
+                onClick={() => setShowsHidden(!showsHidden)}
+              >
+                {showsHidden ? <EyeOff /> : <Eye />}
+                {showsHidden ? 'ปิดมือคู่แข่งและไลฟ์' : 'เปิดมือคู่แข่งและไลฟ์'}
+              </Button>
+              <Button
+                size='sm'
+                variant='outline'
+                onClick={() => void copyPrompt()}
+              >
+                <ClipboardCopy /> คัดลอกให้ AI
+              </Button>
+            </>
+          )}
+        </div>
+        <div className='xl:col-start-1 xl:row-span-2 xl:row-start-1'>
+          <Board
+            sides={sides}
+            names={names}
             cards={cards}
-            showsHidden={showsHidden}
-          />
-        </Board>
+            selected={selected}
+            fighting={frame.fight}
+            motion={{ at: index, speed }}
+            flipped={flipped}
+            onPiece={(id) => {
+              setWantsPlay(false)
+              setSelected(id === selected ? null : id)
+            }}
+          >
+            <ChoicePopup
+              // Open again at each moment.
+              key={index}
+              replay={replay}
+              actions={just}
+              turn={turn}
+              turnOwner={ownerOf(replay, frame.turnPlayer)}
+              cards={cards}
+              showsHidden={showsHidden}
+            />
+          </Board>
+        </div>
         <TurnActions
           replay={replay}
           turn={turn}

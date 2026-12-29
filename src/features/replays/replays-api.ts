@@ -1,4 +1,5 @@
 import { readAll, supabase } from '@/lib/supabase'
+import { type Owner } from '@/features/lethal/data/puzzle'
 import { type ImportedReplay } from './data/read-har'
 import {
   type Notes,
@@ -8,26 +9,36 @@ import {
   turnsOf,
 } from './data/replay'
 
+export type Names = Record<Owner, string>
+
 type Summary = {
+  /** The game's number on oplaytcg.com. */
+  match_id: string
   my_leader: string
   foe_leader: string
+  /** Names are empty when unknown. */
+  my_name: string
+  foe_name: string
   won: boolean | null
   turns: number
 }
 export type ReplayRow = Summary & {
   id: string
-  /** Empty when the file did not have it. */
-  foe_name: string
   created_at: string
 }
 export type SharedReplayRow = Summary & { data: Replay; notes: Notes }
 export type FullReplayRow = ReplayRow &
   SharedReplayRow & { share_token: string | null }
 
+/** Who played whom, for a game with at least one known name. */
+export const versus = (row: Pick<Summary, 'my_name' | 'foe_name'>) =>
+  `${row.my_name || 'เรา'} เจอ ${row.foe_name || 'คู่แข่ง'}`
+
 export const REPLAYS_KEY = ['replays']
 export const replayKey = (id: string) => [...REPLAYS_KEY, id]
 
-const SUMMARY = 'id,my_leader,foe_leader,foe_name,won,turns,created_at'
+const SUMMARY =
+  'id,match_id,my_leader,foe_leader,my_name,foe_name,won,turns,created_at'
 
 function client() {
   if (!supabase) throw new Error('Supabase is not configured')
@@ -67,12 +78,19 @@ export async function fetchSharedReplay(
   return data as SharedReplayRow | null
 }
 
-/** Saves a game and gives its id. The same game again keeps its notes. */
+const cleanName = (name: string) => name.trim().slice(0, 100)
+
+/**
+ * Saves a game and gives its id. The same game again keeps its notes, and the
+ * names that are not given now.
+ */
 export async function saveReplay(
   { matchId, replay, names }: ImportedReplay,
   seat: Seat
 ): Promise<string> {
   const foe = otherSeat(seat)
+  const myName = cleanName(names[seat])
+  const foeName = cleanName(names[foe])
   const { data, error } = await client()
     .from('replays')
     .upsert(
@@ -80,7 +98,8 @@ export async function saveReplay(
         match_id: matchId,
         my_leader: replay.decks[seat].leader,
         foe_leader: replay.decks[foe].leader,
-        foe_name: names[foe].slice(0, 100),
+        ...(myName && { my_name: myName }),
+        ...(foeName && { foe_name: foeName }),
         won: replay.winner === null ? null : replay.winner === seat,
         turns: turnsOf(replay),
         data: { ...replay, seat },
@@ -95,7 +114,10 @@ export async function saveReplay(
 
 async function update(
   id: string,
-  change: { notes: Notes } | { share_token: string | null }
+  change:
+    | { notes: Notes }
+    | { share_token: string | null }
+    | { my_name: string; foe_name: string }
 ) {
   const { error } = await client()
     .from('replays')
@@ -108,6 +130,9 @@ async function update(
 }
 
 export const saveNotes = (id: string, notes: Notes) => update(id, { notes })
+
+export const saveNames = (id: string, { me, foe }: Names) =>
+  update(id, { my_name: cleanName(me), foe_name: cleanName(foe) })
 
 /** Sharing again after a stop gives a new link. Gives the token, or null. */
 export async function setShared(id: string, isShared: boolean) {

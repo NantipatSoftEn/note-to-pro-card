@@ -19,6 +19,7 @@ import { sampleHar } from './data/sample'
 import {
   fetchReplay,
   fetchReplays,
+  saveNames,
   saveNotes,
   saveReplay,
   setShared,
@@ -39,6 +40,7 @@ vi.mock(import('./replays-api'), async (original) => ({
   fetchReplays: vi.fn(),
   fetchReplay: vi.fn(),
   saveReplay: vi.fn(),
+  saveNames: vi.fn(),
   saveNotes: vi.fn(),
   setShared: vi.fn(),
 }))
@@ -64,8 +66,10 @@ const row = (id: string, part: Partial<CatalogRow>): CatalogRow => ({
 })
 const summary = {
   id: 'r1',
+  match_id: 'a690ddee-16bb-4c39-bce1-6f66fb4d7b0f',
   my_leader: 'XX01-001',
   foe_leader: 'XX01-004',
+  my_name: 'Army',
   foe_name: 'Rival',
   won: false,
   turns: 2,
@@ -127,7 +131,8 @@ const button = (name: string | RegExp) =>
 it('imports a file for the chosen side and opens it', async () => {
   vi.mocked(saveReplay).mockResolvedValue('new')
   await show(<Replays />)
-  await expect.element(page.getByText(/เจอ Rival/)).toBeInTheDocument()
+  await expect.element(page.getByText('Army เจอ Rival')).toBeInTheDocument()
+  await expect.element(button('#a690ddee')).toBeInTheDocument()
   await button('นำเข้ารีเพลย์').click()
   await page
     .getByLabelText('ไฟล์ HAR')
@@ -142,9 +147,34 @@ it('imports a file for the chosen side and opens it', async () => {
     .element(page.getByText(/พบกระดาน 8 จังหวะ แต่ขาดไป 1/))
     .toBeInTheDocument()
   await page.getByRole('radio', { name: /Kaido/ }).click()
+  // The names from the file follow the side, and can be changed.
+  await expect.element(page.getByLabelText('ชื่อของคุณ')).toHaveValue('Rival')
+  await page.getByLabelText('ชื่อคู่แข่ง').fill('Someone')
   await button('บันทึกรีเพลย์').click()
   await expect.element(page.getByText('opened')).toBeInTheDocument()
+  expect(vi.mocked(saveReplay).mock.calls[0][0].names).toEqual([
+    'Someone',
+    'Rival',
+  ])
   expect(vi.mocked(saveReplay).mock.calls[0][1]).toBe(1)
+})
+
+it('shows who played and which game it is, and lets the names change', async () => {
+  const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+  vi.mocked(saveNames).mockResolvedValue()
+  await show(<OwnReplay id='r1' />)
+  await expect.element(page.getByText(/Army เจอ Rival/)).toBeInTheDocument()
+  await expect
+    .element(page.getByText('Rival', { exact: true }))
+    .toBeInTheDocument()
+  await button('#a690ddee').click()
+  expect(copy).toHaveBeenCalledWith(summary.match_id)
+
+  await button('ชื่อผู้เล่น').click()
+  await page.getByLabelText('ชื่อคู่แข่ง').fill('Someone')
+  await button('บันทึกชื่อ').click()
+  await expect.element(page.getByText(/Army เจอ Someone/)).toBeInTheDocument()
+  expect(saveNames).toHaveBeenCalledWith('r1', { me: 'Army', foe: 'Someone' })
 })
 
 it('steps through the game and keeps a note for each turn', async () => {

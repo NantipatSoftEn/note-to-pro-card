@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Main } from '@/components/layout/main'
 import { CardDataStatus } from '@/features/cards/components/page-header'
 import { useCards } from '@/features/cards/data/use-cards'
+import { MatchId } from './components/match-id'
+import { EditNames } from './components/player-names'
 import { ReplayViewer } from './components/replay-viewer'
 import { ShareReplay } from './components/share-replay'
 import { cardName } from './data/action-text'
@@ -19,6 +21,7 @@ import {
   REPLAYS_KEY,
   saveNotes,
   type SharedReplayRow,
+  versus,
 } from './replays-api'
 
 const ownRoute = getRouteApi('/_authenticated/replays/$replayId')
@@ -49,7 +52,15 @@ export function OwnReplay({ id }: { id: string }) {
     <ReplayPage
       query={query}
       actions={
-        query.data && <ShareReplay id={id} token={query.data.share_token} />
+        query.data && (
+          <>
+            <EditNames
+              id={id}
+              names={{ me: query.data.my_name, foe: query.data.foe_name }}
+            />
+            <ShareReplay id={id} token={query.data.share_token} />
+          </>
+        )
       }
       onNotes={(notes) => {
         queryClient.setQueryData<FullReplayRow | null>(
@@ -97,10 +108,20 @@ function ReplayPage({
           <ChevronLeft />
         </Link>
       </Button>
-      <h1 className='min-w-48 flex-1 leading-tight font-bold wrap-anywhere'>
-        {row ? `${name(row.my_leader)} เจอ ${name(row.foe_leader)}` : 'รีเพลย์'}
-        {row && row.won !== null && (row.won ? ' · ชนะ' : ' · แพ้')}
-      </h1>
+      <div className='min-w-48 flex-1'>
+        <h1 className='leading-tight font-bold wrap-anywhere'>
+          {row
+            ? `${name(row.my_leader)} เจอ ${name(row.foe_leader)}`
+            : 'รีเพลย์'}
+          {row && row.won !== null && (row.won ? ' · ชนะ' : ' · แพ้')}
+        </h1>
+        {row && (
+          <p className='text-sm wrap-anywhere text-muted-foreground'>
+            {(row.my_name || row.foe_name) && `${versus(row)} · `}
+            แมตช์ <MatchId id={row.match_id} />
+          </p>
+        )}
+      </div>
       {buttons}
       {actions}
     </div>
@@ -131,6 +152,7 @@ function ReplayPage({
       {isReady && (
         <ReplayViewer
           replay={row.data}
+          names={{ me: row.my_name, foe: row.foe_name }}
           notes={row.notes}
           cards={cardData.byId}
           heading={heading}

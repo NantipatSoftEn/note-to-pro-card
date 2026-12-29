@@ -47,8 +47,9 @@ pnpm run dev
 - Replays (`src/features/replays`) are read in the browser from a HAR file that the
   member saves in Chrome while the replay plays on oplaytcg.com. The site never calls
   oplaytcg.com for them. Only the game goes to `cards.replays`: both decks, the
-  actions, and the board of each step. The sign-in data in the file is dropped. Other
-  members open a shared replay through the function `cards.shared_replay`.
+  actions, the board of each step, both names and the match number. The sign-in data
+  in the file is dropped. Other members open a shared replay through the function
+  `cards.shared_replay`.
 - Articles (`src/features/articles`) are Markdown in `cards.articles` and
   `cards.article_chapters`, not in the repository. A picture whose address is a card
   number, such as `![4](OP09-093)`, shows that card.
