@@ -40,38 +40,35 @@ export function TurnActions({
   return (
     <section
       aria-label='การเล่นในเทิร์นนี้'
-      // Beside the board it is as high as the board, whatever it holds.
-      className='xl:relative'
+      className='flex min-h-0 flex-1 flex-col'
     >
-      <div className='flex max-h-96 flex-col rounded-xl border xl:absolute xl:inset-0 xl:max-h-none'>
-        <h2 className='border-b px-3 py-2 text-sm font-semibold'>
-          การเล่นในเทิร์น {turn}
-        </h2>
-        <ol ref={list} className='relative min-h-0 flex-1 overflow-y-auto p-1'>
-          {played.map(({ action, step }) => {
-            const owner = ownerOf(replay, action.player)
-            return (
-              <li key={step}>
-                <button
-                  type='button'
-                  aria-current={isCurrent(step) ? 'step' : undefined}
-                  className={cn(
-                    'w-full space-y-1.5 rounded-lg px-2 py-1.5 text-start text-sm wrap-anywhere outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
-                    isCurrent(step) && 'bg-accent font-medium'
-                  )}
-                  onClick={() => onStep(step)}
-                >
-                  <span className='block'>
-                    <span className='font-semibold'>{who[owner]}:</span>{' '}
-                    {actionText(action, cardName(cards))}
-                  </span>
-                  <ActionCards action={action} cards={cards} />
-                </button>
-              </li>
-            )
-          })}
-        </ol>
-      </div>
+      <h2 className='border-b px-3 py-2 text-sm font-semibold'>
+        การเล่นในเทิร์น {turn}
+      </h2>
+      <ol ref={list} className='relative min-h-0 flex-1 overflow-y-auto p-1'>
+        {played.map(({ action, step }) => {
+          const owner = ownerOf(replay, action.player)
+          return (
+            <li key={step}>
+              <button
+                type='button'
+                aria-current={isCurrent(step) ? 'step' : undefined}
+                className={cn(
+                  'w-full space-y-1.5 rounded-lg px-2 py-1.5 text-start text-sm wrap-anywhere outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring',
+                  isCurrent(step) && 'bg-accent font-medium'
+                )}
+                onClick={() => onStep(step)}
+              >
+                <span className='block'>
+                  <span className='font-semibold'>{who[owner]}:</span>{' '}
+                  {actionText(action, cardName(cards))}
+                </span>
+                <ActionCards action={action} cards={cards} />
+              </button>
+            </li>
+          )
+        })}
+      </ol>
     </section>
   )
 }

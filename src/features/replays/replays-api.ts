@@ -4,8 +4,8 @@ import { type ImportedReplay } from './data/read-har'
 import {
   type Notes,
   otherSeat,
-  type Replay,
   type Seat,
+  type StoredReplay,
   turnsOf,
 } from './data/replay'
 
@@ -26,7 +26,7 @@ export type ReplayRow = Summary & {
   id: string
   created_at: string
 }
-export type SharedReplayRow = Summary & { data: Replay; notes: Notes }
+export type SharedReplayRow = Summary & { data: StoredReplay; notes: Notes }
 export type FullReplayRow = ReplayRow &
   SharedReplayRow & { share_token: string | null }
 
@@ -81,8 +81,8 @@ export async function fetchSharedReplay(
 const cleanName = (name: string) => name.trim().slice(0, 100)
 
 /**
- * Saves a game and gives its id. The same game again keeps its notes, and the
- * names that are not given now.
+ * Saves a game and gives its id. The same game again keeps its notes, the
+ * AI's game, and the names that are not given now.
  */
 export async function saveReplay(
   { matchId, replay, names }: ImportedReplay,
@@ -91,6 +91,13 @@ export async function saveReplay(
   const foe = otherSeat(seat)
   const myName = cleanName(names[seat])
   const foeName = cleanName(names[foe])
+  const known = await client()
+    .from('replays')
+    .select('ai:data->ai')
+    .eq('match_id', matchId)
+    .maybeSingle()
+  if (known.error) throw known.error
+  const ai = (known.data as { ai: StoredReplay['ai'] | null } | null)?.ai
   const { data, error } = await client()
     .from('replays')
     .upsert(
@@ -102,7 +109,7 @@ export async function saveReplay(
         ...(foeName && { foe_name: foeName }),
         won: replay.winner === null ? null : replay.winner === seat,
         turns: turnsOf(replay),
-        data: { ...replay, seat },
+        data: { ...replay, seat, ...(ai && { ai }) },
       },
       { onConflict: 'user_id,match_id' }
     )

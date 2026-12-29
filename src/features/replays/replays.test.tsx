@@ -194,6 +194,7 @@ it('steps through the game and keeps a note for each turn', async () => {
     )
     .toHaveAttribute('aria-current', 'step')
 
+  await page.getByRole('tab', { name: 'โน้ต' }).click()
   await page.getByLabelText('โน้ตเทิร์น 1').fill('ลงเร็วไป')
   await button('เทิร์นถัดไป').click()
   await expect.element(page.getByLabelText('โน้ตเทิร์น 2')).toHaveValue('')
@@ -217,6 +218,7 @@ it('plays the game by itself and stops for a note', async () => {
   await button('เล่น').click()
   await expect.element(button('หยุด')).toBeInTheDocument()
   await expect.element(place).not.toHaveValue('0')
+  await page.getByRole('tab', { name: 'โน้ต' }).click()
   await page.getByLabelText(/^โน้ตเทิร์น/).click()
   await expect.element(button('เล่น')).toBeInTheDocument()
 
@@ -341,4 +343,52 @@ it('makes a link and stops it', async () => {
     .toHaveValue(`${window.location.origin}/replays/shared?token=a-b-c-d-e`)
   await button('หยุดแชร์').click()
   await expect.element(button('สร้างลิงก์')).toBeInTheDocument()
+})
+
+it('hides the details beside the board and shows them again', async () => {
+  await show(<OwnReplay id='r1' />)
+  const list = page.getByRole('region', { name: 'การเล่นในเทิร์นนี้' })
+  await expect.element(list).toBeInTheDocument()
+  await button('ซ่อนรายละเอียด').click()
+  await expect.element(list).not.toBeInTheDocument()
+  await button('แสดงรายละเอียด').click()
+  await expect.element(list).toBeInTheDocument()
+})
+
+it('has no AI tab for a game that no AI played', async () => {
+  await show(<OwnReplay id='r1' />)
+  await expect.element(button('ซ่อนรายละเอียด')).toBeInTheDocument()
+  expect(page.getByRole('tab', { name: 'AI เล่น' }).elements()).toHaveLength(0)
+})
+
+it('shows the game of the AI alone and beside the real one', async () => {
+  const { replay } = readHar(sampleHar())
+  const about = 'ชนะ 1 จาก 10 เกม'
+  vi.mocked(fetchReplay).mockResolvedValue({
+    ...summary,
+    data: {
+      ...replay,
+      ai: { replay: { ...replay, winner: 0 }, notes: { 1: 'รีบตี' }, about },
+    },
+    notes: {},
+    share_token: null,
+  })
+  await show(<OwnReplay id='r1' />)
+  await expect.element(page.getByText(/· แพ้/)).toBeInTheDocument()
+  await page.getByRole('tab', { name: 'AI เล่น' }).click()
+  await expect.element(page.getByText(/· ชนะ/)).toBeInTheDocument()
+  await expect.element(page.getByText(about)).toBeInTheDocument()
+  await page.getByRole('tab', { name: 'โน้ต' }).click()
+  await expect.element(page.getByText('รีบตี')).toBeInTheDocument()
+
+  await page.getByRole('tab', { name: 'แยกจอ' }).click()
+  const real = page.getByRole('region', { name: 'เกมจริง' })
+  const ai = page.getByRole('region', { name: 'AI เล่น' })
+  await button('เทิร์นถัดไป').click()
+  await expect.element(real).toHaveTextContent('จบเกมในเทิร์น 2')
+  await expect.element(ai).toHaveTextContent('จบเกมในเทิร์น 2')
+  const box = (half: typeof real) => half.element().getBoundingClientRect()
+  expect(box(real).right).toBeLessThanOrEqual(box(ai).left)
+  await button('ซ่อนรายละเอียด').click()
+  expect(page.getByRole('tab', { name: 'สถิติ' }).elements()).toHaveLength(0)
 })

@@ -89,6 +89,11 @@ export type Replay = {
 
 export type Notes = Record<string, string>
 
+/** The same start played again by a program, which is no real game. */
+export type AiGame = { replay: Replay; notes: Notes; about: string }
+/** What a row holds: the real game, and maybe an AI's. */
+export type StoredReplay = Replay & { ai?: AiGame }
+
 export const otherSeat = (seat: Seat): Seat => (seat === 0 ? 1 : 0)
 export const ownerOf = (replay: Replay, player: Seat): Owner =>
   player === replay.seat ? 'me' : 'foe'
