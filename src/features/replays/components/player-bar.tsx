@@ -13,6 +13,7 @@ import {
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { SPEEDS } from '../data/playback'
+import { type usePlayer } from '../use-player'
 
 /** Narrow on phones, so that all of them fit in one row. */
 const SIZE = 'h-9 w-8 rounded-lg px-0 sm:w-9'
@@ -36,34 +37,19 @@ function BarButton({
 /** Floats over the bottom of the page and moves through the game. */
 export function PlayerBar({
   text,
-  index,
-  last,
-  turn,
-  isPlaying,
-  speed,
+  player,
   flipped,
-  onIndex,
-  onPreviousTurn,
-  onNextTurn,
   onPlay,
-  onSpeed,
   onFlip,
 }: {
   /** What just happened. */
   text: ReactNode
-  index: number
-  last: number
-  turn: number
-  isPlaying: boolean
-  speed: number
+  player: ReturnType<typeof usePlayer>
   flipped: boolean
-  onIndex: (index: number) => void
-  onPreviousTurn: () => void
-  onNextTurn: () => void
   onPlay: () => void
-  onSpeed: (speed: number) => void
   onFlip: () => void
 }) {
+  const { index, last, turn, isPlaying, speed, goTo } = player
   return (
     <section
       aria-label='เลื่อนดูเกม'
@@ -87,14 +73,14 @@ export function PlayerBar({
         <BarButton
           label='ต้นเทิร์นก่อน'
           disabled={index === 0}
-          onClick={onPreviousTurn}
+          onClick={player.previousTurn}
         >
           <SkipBack />
         </BarButton>
         <BarButton
           label='จังหวะก่อน'
           disabled={index === 0}
-          onClick={() => onIndex(index - 1)}
+          onClick={() => goTo(index - 1)}
         >
           <ChevronLeft />
         </BarButton>
@@ -107,19 +93,19 @@ export function PlayerBar({
           min={0}
           max={last}
           value={index}
-          onChange={(event) => onIndex(Number(event.target.value))}
+          onChange={(event) => goTo(Number(event.target.value))}
         />
         <BarButton
           label='จังหวะถัดไป'
           disabled={index === last}
-          onClick={() => onIndex(index + 1)}
+          onClick={() => goTo(index + 1)}
         >
           <ChevronRight />
         </BarButton>
         <BarButton
           label='เทิร์นถัดไป'
           disabled={index === last}
-          onClick={onNextTurn}
+          onClick={player.nextTurn}
         >
           <SkipForward />
         </BarButton>
@@ -132,7 +118,7 @@ export function PlayerBar({
           // Phones zoom in on a field with smaller letters.
           className='h-9 w-13 appearance-none rounded-lg border bg-background text-center text-base font-semibold tabular-nums outline-none [text-align-last:center] hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring md:text-sm'
           value={speed}
-          onChange={(event) => onSpeed(Number(event.target.value))}
+          onChange={(event) => player.setSpeed(Number(event.target.value))}
         >
           {SPEEDS.map((value) => (
             <option key={value} value={value}>

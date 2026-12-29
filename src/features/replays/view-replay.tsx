@@ -1,18 +1,20 @@
-import { type ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, Link } from '@tanstack/react-router'
 import { ChevronLeft } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Main } from '@/components/layout/main'
 import { CardDataStatus } from '@/features/cards/components/page-header'
 import { useCards } from '@/features/cards/data/use-cards'
+import { CompareReplays, type Game } from './components/compare-replays'
 import { MatchId } from './components/match-id'
 import { EditNames } from './components/player-names'
 import { ReplayViewer } from './components/replay-viewer'
 import { ShareReplay } from './components/share-replay'
 import { cardName } from './data/action-text'
-import { type Notes } from './data/replay'
+import { type AiGame, type Notes } from './data/replay'
 import {
   fetchReplay,
   fetchSharedReplay,
@@ -99,8 +101,16 @@ function ReplayPage({
   onNotes?: (notes: Notes) => void
 }) {
   const cardData = useCards()
+  const [view, setView] = useState('real')
   const row = query.data
+  const ai = row?.data.ai
+  const shown = view === 'ai' && ai ? ai.replay : row?.data
+  const won =
+    shown && shown.winner !== null ? shown.winner === shown.seat : null
   const name = cardName(cardData.byId)
+  const about = (game: AiGame) => (
+    <p className='w-full text-xs text-muted-foreground'>{game.about}</p>
+  )
   const heading = (buttons?: ReactNode) => (
     <div className='flex flex-wrap items-center gap-2'>
       <Button asChild size='icon' variant='ghost'>
@@ -113,7 +123,7 @@ function ReplayPage({
           {row
             ? `${name(row.my_leader)} เจอ ${name(row.foe_leader)}`
             : 'รีเพลย์'}
-          {row && row.won !== null && (row.won ? ' · ชนะ' : ' · แพ้')}
+          {view !== 'both' && won !== null && (won ? ' · ชนะ' : ' · แพ้')}
         </h1>
         {row && (
           <p className='text-sm wrap-anywhere text-muted-foreground'>
@@ -122,10 +132,39 @@ function ReplayPage({
           </p>
         )}
       </div>
+      {ai && (
+        <Tabs
+          value={view}
+          onValueChange={setView}
+          // Beside a board there is no room for more in its row.
+          className={view === 'both' ? undefined : 'w-full'}
+        >
+          <TabsList aria-label='เกมที่ดู'>
+            <TabsTrigger value='real'>เกมจริง</TabsTrigger>
+            <TabsTrigger value='ai'>AI เล่น</TabsTrigger>
+            <TabsTrigger value='both'>แยกจอ</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      )}
+      {ai && view === 'ai' && about(ai)}
       {buttons}
       {actions}
+      {ai && view === 'both' && about(ai)}
     </div>
   )
+  const real = (game: SharedReplayRow): Game => ({
+    title: 'เกมจริง',
+    replay: game.data,
+    names: { me: game.my_name, foe: game.foe_name },
+    notes: game.notes,
+    onNotes,
+  })
+  const simulated = ({ replay, notes }: AiGame): Game => ({
+    title: 'AI เล่น',
+    replay,
+    names: { me: 'AI', foe: 'AI' },
+    notes,
+  })
   const isReady = row && !cardData.isLoading
   return (
     <Main fluid className='space-y-3 py-3'>
@@ -149,16 +188,22 @@ function ReplayPage({
         </div>
       )}
       {row === null && <p>ไม่พบรีเพลย์นี้ อาจถูกลบหรือหยุดแชร์แล้ว</p>}
-      {isReady && (
-        <ReplayViewer
-          replay={row.data}
-          names={{ me: row.my_name, foe: row.foe_name }}
-          notes={row.notes}
-          cards={cardData.byId}
-          heading={heading}
-          onNotes={onNotes}
-        />
-      )}
+      {isReady &&
+        (ai && view === 'both' ? (
+          <CompareReplays
+            games={[real(row), simulated(ai)]}
+            cards={cardData.byId}
+            heading={heading}
+          />
+        ) : (
+          <ReplayViewer
+            // Each game starts from its own beginning.
+            key={view}
+            {...(ai && view === 'ai' ? simulated(ai) : real(row))}
+            cards={cardData.byId}
+            heading={heading}
+          />
+        ))}
     </Main>
   )
 }
