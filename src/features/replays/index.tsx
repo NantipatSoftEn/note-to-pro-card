@@ -20,6 +20,7 @@ import {
   PageHeader,
 } from '@/features/cards/components/page-header'
 import { useCards } from '@/features/cards/data/use-cards'
+import { MatchId } from './components/match-id'
 import { cardName } from './data/action-text'
 import { ImportReplay } from './import-replay'
 import {
@@ -27,6 +28,7 @@ import {
   fetchReplays,
   type ReplayRow,
   REPLAYS_KEY,
+  versus,
 } from './replays-api'
 
 const day = new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium' })
@@ -127,9 +129,13 @@ export function Replays() {
                     {row.won ? 'ชนะ' : 'แพ้'}
                   </Badge>
                 )}
+                {(row.my_name || row.foe_name) && (
+                  <p className='text-sm wrap-anywhere'>{versus(row)}</p>
+                )}
                 <p className='text-sm wrap-anywhere text-muted-foreground'>
                   {row.turns} เทิร์น
-                  {row.foe_name && ` · เจอ ${row.foe_name}`}
+                  {' · '}
+                  <MatchId id={row.match_id} />
                 </p>
                 <p className='text-xs text-muted-foreground'>
                   นำเข้า {day.format(new Date(row.created_at))}

@@ -39,6 +39,8 @@ export type BoardProps = {
   motion?: Motion
   /** Puts the opponent at the bottom. */
   flipped?: boolean
+  /** The players' names, empty when unknown. */
+  names?: Record<Owner, string>
   /** Said beside our name. */
   hint?: ReactNode
   /** Said under the opponent's name. */
@@ -652,10 +654,19 @@ function Hand({ owner, ...board }: TableProps & { owner: Owner }) {
   )
 }
 
-function NameTag({ owner, children }: { owner: Owner; children?: ReactNode }) {
+function NameTag({
+  owner,
+  name,
+  children,
+}: {
+  owner: Owner
+  name?: string
+  children?: ReactNode
+}) {
   return (
     <div className='flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-lg bg-black/75 px-2.5 py-1 text-xs font-bold text-white shadow'>
       <h2>{ownerLabel[owner]}</h2>
+      {name && <span className='font-normal wrap-anywhere'>{name}</span>}
       {children}
     </div>
   )
@@ -665,7 +676,8 @@ const NO_DROPS: string[] = []
 
 /** The table: two playmats, the opponent's on top, with the hands beside. */
 export function Board(board: BoardProps) {
-  const { sides, cards, hint, note, onSlot, motion, flipped, children } = board
+  const { sides, cards, names, hint, note, onSlot, motion, flipped, children } =
+    board
   const [top, bottom]: Owner[] = flipped ? ['me', 'foe'] : ['foe', 'me']
   const said = { me: hint, foe: undefined }
   const dropped = useRef<Dropped | null>(null)
@@ -697,9 +709,11 @@ export function Board(board: BoardProps) {
         drag && 'cursor-grabbing'
       )}
     >
-      <div className='relative grid justify-center justify-items-center gap-x-[calc(12*var(--u))] gap-y-2 [--cf:15.7cqw] [--u:calc(var(--cf)/150)] @3xl/table:grid-cols-[calc(345*var(--u))_auto_calc(345*var(--u))] @3xl/table:[--cf:min(8.9cqw,calc((100svh-var(--board-room,6rem))/6.35))]'>
+      <div className='relative grid justify-center justify-items-center gap-x-[calc(12*var(--u))] gap-y-2 [--cf:15.7cqw] [--u:calc(var(--cf)/150)] @3xl/table:grid-cols-[calc(var(--board-hands,345)*var(--u))_auto_calc(var(--board-hands,345)*var(--u))] @3xl/table:[--cf:min(var(--board-card,8.9cqw),calc((100svh-var(--board-room,6rem))/6.35))]'>
         <div className='flex max-w-full flex-wrap items-center gap-2 justify-self-start @3xl/table:flex-col @3xl/table:items-end @3xl/table:justify-self-end @3xl/table:text-end'>
-          <NameTag owner={top}>{said[top]}</NameTag>
+          <NameTag owner={top} name={names?.[top]}>
+            {said[top]}
+          </NameTag>
           {note}
         </div>
         <div className='w-full @3xl/table:col-start-3 @3xl/table:row-start-1'>
@@ -712,7 +726,9 @@ export function Board(board: BoardProps) {
           <Mat {...props} owner={bottom} />
         </div>
         <div className='flex w-full flex-col justify-between gap-2 @3xl/table:col-start-1 @3xl/table:row-start-2 @3xl/table:items-end'>
-          <NameTag owner={bottom}>{said[bottom]}</NameTag>
+          <NameTag owner={bottom} name={names?.[bottom]}>
+            {said[bottom]}
+          </NameTag>
           <Hand {...props} owner={bottom} />
         </div>
         {children}
