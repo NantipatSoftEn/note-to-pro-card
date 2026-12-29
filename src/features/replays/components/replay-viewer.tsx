@@ -19,6 +19,7 @@ import { holdOf } from '../data/playback'
 import { boardAt, type Notes, ownerOf, type Replay } from '../data/replay'
 import { replayPrompt } from '../data/replay-prompt'
 import { turnStats } from '../data/stats'
+import { ChoicePopup } from './choice-popup'
 import { PlayerBar } from './player-bar'
 import { TurnActions } from './turn-actions'
 import { TurnStatsTable } from './turn-stats'
@@ -169,7 +170,18 @@ export function ReplayViewer({
             setWantsPlay(false)
             setSelected(id === selected ? null : id)
           }}
-        />
+        >
+          <ChoicePopup
+            // Open again at each moment.
+            key={index}
+            replay={replay}
+            actions={just}
+            turn={turn}
+            turnOwner={ownerOf(replay, frame.turnPlayer)}
+            cards={cards}
+            showsHidden={showsHidden}
+          />
+        </Board>
         <TurnActions
           replay={replay}
           turn={turn}

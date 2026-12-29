@@ -38,6 +38,19 @@ export type Frame = {
   fight?: [string, string]
 }
 
+export type ChoiceZone = 'deck' | 'trash' | 'hand' | 'life'
+
+/** A pick among cards that the board does not lay open. */
+export type Choice = {
+  from: ChoiceZone
+  /** Card numbers of all that could be picked. */
+  cards: string[]
+  /** Places in `cards`. */
+  picked: number[]
+  /** Number of the card whose effect asks for it. */
+  source?: string
+}
+
 export type Action = {
   player: Seat
   type: string
@@ -54,6 +67,8 @@ export type Action = {
   lifeLeft?: number
   /** Numbers of the cards that this K.O.'d. */
   ko?: string[]
+  /** Missing in replays that were imported before it was kept. */
+  choice?: Choice
 }
 
 export type ReplayDeck = { leader: string; cards: Record<string, number> }

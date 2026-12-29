@@ -1,5 +1,12 @@
 import { type Cards } from '@/features/lethal/data/card-rules'
-import { type Action, type Replay } from './replay'
+import { type Action, type ChoiceZone, type Replay } from './replay'
+
+export const zoneName: Record<ChoiceZone, string> = {
+  deck: 'เด็ค',
+  trash: 'แทรช',
+  hand: 'มือ',
+  life: 'ไลฟ์',
+}
 
 /** Steps of the rules that say nothing about how the game was played. */
 const QUIET = new Set(['declareCounter', 'resolveBattle', 'chooseEffectOrder'])
@@ -66,7 +73,7 @@ export function actionText(
 }
 
 function doneText(
-  { type, cards = [], target = '', yes, amount }: Action,
+  { type, cards = [], target = '', yes, amount, choice }: Action,
   name: (code: string) => string
 ): string {
   const list = cards.map(name).join(', ')
@@ -103,8 +110,11 @@ function doneText(
     case 'chooseMode':
       return `เลือกเอฟเฟกต์ข้อ ${(amount ?? 0) + 1}`
     case 'resolveDeckSearch':
-    case 'resolveDeckLook':
-      return list ? `เลือกจากเด็ค ${list}` : 'ไม่เลือกการ์ดจากเด็ค'
+    case 'resolveDeckLook': {
+      // A search can also go through the trash.
+      const from = zoneName[choice?.from ?? 'deck']
+      return list ? `เลือกจาก${from} ${list}` : `ไม่เลือกการ์ดจาก${from}`
+    }
     case 'resolveDiscard':
       return withList('ทิ้ง')
     case 'resolveHandPlay':
